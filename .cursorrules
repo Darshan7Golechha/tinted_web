@@ -1,0 +1,614 @@
+# ═══════════════════════════════════════════════════════════════
+# TINTED MARKETPLACE — PROJECT RULES & CONVENTIONS
+# ═══════════════════════════════════════════════════════════════
+# This file is the single source of truth for how code is written,
+# structured, and reviewed in the Tinted codebase.
+# Every developer and AI assistant MUST follow these rules.
+# ═══════════════════════════════════════════════════════════════
+
+# ─── 1. TECH STACK ───────────────────────────────────────────
+# Framework:      Next.js 15 (App Router) — SSR for SEO-critical pages
+# Language:       TypeScript (strict mode) — no `any` types allowed
+# Database:       Supabase (PostgreSQL) — Auth, DB, Storage, Realtime
+# Auth:           Supabase Auth — Email+Password, Google OAuth, JWT
+# Storage:        Supabase Storage — images, PDFs, media
+# Realtime:       Supabase Realtime — chat, notifications, order updates
+# Styling:        Tailwind CSS + shadcn/ui — consistent design system
+# Payments:       Razorpay Web SDK — UPI, Cards (India-first)
+# Email:          Resend — transactional emails
+# AI:             Claude API (claude-sonnet-4-20250514) — Anthropic
+# Deployment:     Vercel — Edge functions, zero config
+# Background:     Supabase Edge Functions — cron jobs, webhooks
+# Validation:     Zod — runtime schema validation on ALL API inputs
+# State:          React Server Components + minimal client state
+# Cache:          Redis (Upstash) — rate limiting, session, debounce
+
+# ─── 2. ARCHITECTURE — DOMAIN-DRIVEN DESIGN (DDD) ───────────
+#
+# The codebase follows strict DDD layering. Dependencies point INWARD only.
+#
+# src/
+# ├── domain/          ← Pure business logic. ZERO framework dependencies.
+# │   └── [domain]/
+# │       ├── entities/       ← TypeScript interfaces & types
+# │       ├── value-objects/  ← Immutable validated types (Money, Email, etc.)
+# │       ├── repositories/  ← Interfaces ONLY (no implementations)
+# │       ├── services/       ← Business rules spanning multiple entities
+# │       └── events/         ← Domain events (OrderPlaced, PaymentFailed)
+# │
+# ├── infrastructure/  ← Supabase, Razorpay, Resend, Storage, AI
+# │   └── [domain]/
+# │       ├── supabase/       ← DB queries implementing repository interfaces
+# │       └── external/       ← Third-party API calls
+# │
+# ├── application/     ← Use cases. Orchestrates domain + infrastructure.
+# │   └── [domain]/
+# │       └── use-cases/      ← One file per use case. Max 100 lines.
+# │
+# ├── presentation/    ← Next.js App Router: pages, layouts, components
+# │   ├── (public)/           ← SSR pages (SEO-critical, no auth required)
+# │   ├── (auth)/             ← Auth-required pages
+# │   ├── dashboard/          ← Seller-only pages
+# │   ├── admin/              ← Admin-only pages
+# │   ├── api/                ← Next.js API routes
+# │   └── components/         ← Shared UI components
+# │
+# └── shared/          ← Cross-cutting: auth context, error types, utils
+#
+# RULES:
+# - domain/ has ZERO imports from infrastructure/, application/, or presentation/
+# - infrastructure/ imports ONLY from domain/
+# - application/ imports from domain/ and infrastructure/
+# - presentation/ imports from application/ (NEVER directly from infrastructure/)
+# - Pages and components NEVER directly query Supabase. They call use cases.
+# - All types come from domain/[domain]/entities/. No duplicate type definitions.
+# - One use case per file. No use case file longer than 100 lines.
+
+# ─── 3. DOMAINS (25 Total) ──────────────────────────────────
+#
+# Domain 1:  auth                — Users & Authentication (4 roles: buyer, seller, corporate, admin)
+# Domain 2:  buyer-onboarding    — Buyer onboarding (single screen)
+# Domain 3:  seller-onboarding   — Seller onboarding (3-step wizard + KYC)
+# Domain 4:  corporate-onboarding— Corporate buyer onboarding
+# Domain 5:  seller-profile      — Seller storefront & verification badge
+# Domain 6:  products            — Product listings, variants, stock
+# Domain 7:  discovery           — Home feed, search, browse, suggestions
+# Domain 8:  gift-quiz           — AI-powered gift recommendation quiz
+# Domain 9:  cart                — Cart, checkout, addresses
+# Domain 10: orders              — Direct, custom, custom_request, bulk_enquiry orders
+# Domain 11: payments            — Razorpay integration, webhooks
+# Domain 12: payouts             — Seller payouts (T+2 after delivery)
+# Domain 13: chat                — Real-time messaging, media, order cards
+# Domain 14: reviews             — Product & vendor reviews, moderation
+# Domain 15: notifications       — In-app, email, web push
+# Domain 16: wishlist            — Wishlists & public gift lists
+# Domain 17: corporate-gifting   — Corporate browse, bulk, GST invoices
+# Domain 18: collections         — Curated product collections (admin + seller)
+# Domain 19: analytics           — Seller analytics dashboard
+# Domain 20: returns             — Return requests (damaged/wrong item only)
+# Domain 21: disputes            — Admin dispute resolution
+# Domain 22: admin               — Admin panel (all sections)
+# Domain 23: ai                  — Claude API integration rules
+# Domain 24: architecture        — DDD reference & patterns
+# Domain 25: database            — Schema reference (22 tables)
+
+# ─── 4. API RESPONSE FORMAT ─────────────────────────────────
+#
+# EVERY API endpoint MUST return this shape:
+#
+# Success:
+# {
+#   "data": <T>,
+#   "meta": {
+#     "next_cursor"?: string,
+#     "has_more"?: boolean,
+#     "total_count"?: number,
+#     "page"?: number,
+#     "total_pages"?: number
+#   }
+# }
+#
+# Error:
+# {
+#   "error": {
+#     "code": string,       // e.g. "VALIDATION_ERROR", "NOT_FOUND", "RATE_LIMIT_EXCEEDED"
+#     "message": string,    // User-friendly message
+#     "details"?: any       // Field-level errors for validation
+#   }
+# }
+#
+# HTTP Status Codes:
+# 200 — Success
+# 201 — Created
+# 400 — Bad request / validation error
+# 401 — Unauthorized (no/invalid JWT)
+# 403 — Forbidden (wrong role or ownership)
+# 404 — Not found
+# 409 — Conflict (duplicate resource)
+# 429 — Rate limit exceeded
+# 500 — Internal server error
+#
+# EVERY request gets a `X-Request-ID` header (UUID) for tracing.
+
+# ─── 5. RATE LIMITING ───────────────────────────────────────
+#
+# Implementation: Vercel Edge Middleware + Redis (Upstash)
+#
+# RESPONSE HEADERS (always included):
+# X-RateLimit-Limit: <max requests>
+# X-RateLimit-Remaining: <remaining>
+# X-RateLimit-Reset: <unix timestamp>
+#
+# 429 RESPONSE:
+# { "error": { "code": "RATE_LIMIT_EXCEEDED", "message": "Too many requests. Please try again in {seconds} seconds." } }
+#
+# DEFAULT LIMITS (override per-endpoint as needed):
+# ┌─────────────────────────┬──────────────────────┬────────────────┐
+# │ Endpoint Type           │ IP-based             │ User-based     │
+# ├─────────────────────────┼──────────────────────┼────────────────┤
+# │ Auth (signup/login)     │ 5/min, 20/hour       │ N/A            │
+# │ Public read             │ 60/min               │ N/A            │
+# │ Authenticated read      │ N/A                  │ 30/min         │
+# │ Authenticated write     │ N/A                  │ 10/min         │
+# │ Search / Autocomplete   │ 60/min               │ 30/min         │
+# │ File upload             │ N/A                  │ 5/min          │
+# │ AI endpoints            │ 10/min               │ 10/min         │
+# │ Webhooks (Razorpay)     │ No limit             │ N/A            │
+# │ Admin endpoints         │ N/A                  │ 30/min         │
+# │ Chat (send message)     │ N/A                  │ 30/min         │
+# └─────────────────────────┴──────────────────────┴────────────────┘
+#
+# BRUTE FORCE PROTECTION:
+# - Login: 10 failed attempts → 15 min lockout per email
+# - Signup: 5 attempts/IP/min
+# - OTP resend: 3 per email per hour
+
+# ─── 6. PAGINATION ──────────────────────────────────────────
+#
+# TWO STRATEGIES — use the right one:
+#
+# CURSOR-BASED (preferred for dynamic lists):
+# - Use for: orders, messages, notifications, reviews, feed, chat inbox
+# - Params: ?cursor={last_item_id}&limit={n}
+# - Response meta: { next_cursor, has_more, total_count? }
+# - Prevents page drift when items are added/removed
+#
+# OFFSET-BASED (for stable page numbers):
+# - Use for: search results, browse pages, admin lists
+# - Params: ?page={1-indexed}&limit={n}
+# - Response meta: { page, limit, total_count, total_pages }
+#
+# LIMITS:
+# - Default: 20
+# - Minimum: 1
+# - Maximum: 50 (100 for admin endpoints)
+# - Client CANNOT request more than max. Server clamps silently.
+
+# ─── 7. INPUT VALIDATION ────────────────────────────────────
+#
+# USE ZOD for runtime schema validation on ALL API inputs. No exceptions.
+#
+# TEXT SANITIZATION (apply to ALL user text inputs):
+# 1. Strip HTML tags (use sanitize-html or similar)
+# 2. Strip <script> tags and event handlers
+# 3. Trim leading/trailing whitespace
+# 4. Normalize unicode (NFC form)
+# 5. Reject null bytes
+#
+# SQL INJECTION:
+# - Supabase client uses parameterized queries ALWAYS
+# - NEVER build raw SQL strings from user input
+# - NEVER use string interpolation in queries
+#
+# XSS PREVENTION:
+# - React's built-in escaping handles most cases
+# - dangerouslySetInnerHTML is FORBIDDEN unless reviewed by security lead
+# - User-generated rich text (product descriptions) rendered via allowlisted tags only
+#
+# FILE UPLOAD VALIDATION:
+# - Check MIME type server-side (read magic bytes, don't trust Content-Type header)
+# - Check file extension matches MIME type
+# - Enforce size limits per endpoint
+# - Image: JPEG, PNG only. Max 10MB (5MB for avatars).
+# - Video: MP4, MOV only. Max 100MB.
+# - PDF: Max 20MB.
+# - Max payload: 10MB for JSON, 100MB for file uploads.
+#
+# COMMON FIELD VALIDATIONS:
+# - Email: RFC 5322 format, max 254 chars
+# - Password: min 8 chars, at least 1 number, 1 special character
+# - Full name: 2–100 chars
+# - Store name: 3–60 chars, unique
+# - Product title: 1–100 chars
+# - Product description: max 2000 chars
+# - Review comment: 1–1000 chars
+# - Chat message: 1–2000 chars
+# - Gift message: max 200 chars
+# - Note to seller: max 300 chars
+# - PAN: format AAAAA9999A (regex: ^[A-Z]{5}[0-9]{4}[A-Z]$)
+# - IFSC: 11 chars, starts with alpha (regex: ^[A-Z]{4}0[A-Z0-9]{6}$)
+# - Pincode: exactly 6 digits
+# - GST: 15-char GSTIN format
+# - Price: > 0, max 2 decimal places, max ₹9,99,999
+# - Quantity: >= 1, <= 99 (or product MOQ)
+
+# ─── 8. AUTHENTICATION & AUTHORIZATION ──────────────────────
+#
+# AUTH FLOW:
+# - Supabase Auth issues JWT (access + refresh tokens)
+# - Access token: 1 hour TTL
+# - Refresh token: 7 days TTL
+# - Store in httpOnly, SameSite=Strict cookies
+# - Auto-refresh via Supabase client middleware
+#
+# ROLE-BASED ACCESS:
+# - buyer:     Browse, cart, checkout, orders, reviews, wishlist, chat
+# - seller:    Dashboard, products, order management, analytics, chat, payouts
+# - corporate: Everything buyer can do + bulk enquiry, GST invoice
+# - admin:     Full platform access. Requires 2FA (TOTP).
+#
+# AUTHORIZATION CHECKS (in this order):
+# 1. Is JWT valid and not expired?
+# 2. Is user active? (profiles.is_active = true)
+# 3. Is user's role allowed for this endpoint?
+# 4. Does user own the resource? (ownership check)
+# 5. Is onboarding complete? (redirect if not)
+#
+# SELLERS CANNOT:
+# - Add products to cart (cart icon hidden)
+# - Purchase products
+# - Leave reviews
+#
+# ROW-LEVEL SECURITY (RLS):
+# - Enforced at DATABASE level, not just application level
+# - Every table has RLS policies
+# - Always test with wrong-user context to verify RLS blocks access
+
+# ─── 9. SECURITY ────────────────────────────────────────────
+#
+# NON-NEGOTIABLE SECURITY RULES:
+#
+# 1. ENCRYPTION AT REST:
+#    - KYC data (PAN, bank account number) encrypted using Supabase column-level encryption
+#    - NEVER store PAN or bank details in plain text
+#    - NEVER log PAN or bank details
+#
+# 2. WEBHOOK SECURITY:
+#    - Razorpay webhooks verified via HMAC-SHA256 signature
+#    - Webhook endpoint has NO auth middleware (uses signature instead)
+#    - Invalid signature → 400 + security alert log
+#
+# 3. ADMIN SECURITY:
+#    - 2FA (TOTP) mandatory for ALL admin accounts
+#    - Every admin action logged to admin_audit_log (immutable, append-only)
+#    - Only superadmin can create/delete other admins
+#    - No public /signup/admin page (redirects to /)
+#
+# 4. CORS:
+#    - Allow tinted.in origins only
+#    - No wildcard (*)
+#
+# 5. CSRF:
+#    - SameSite cookies + CSRF tokens for all state-changing requests
+#
+# 6. SECRETS:
+#    - ALL API keys in environment variables
+#    - NEVER committed to source control
+#    - Always ignore .env file.Never open it
+#    - Use .env.local for development, Vercel env vars for production
+#
+# 7. ORDERS:
+#    - Orders are NEVER created before payment is confirmed
+#    - Razorpay webhook is the single source of truth
+#    - No frontend optimism for order creation
+#
+# 8. SESSIONS:
+#    - Max 5 active sessions per user
+#    - Oldest session invalidated on 6th login
+
+# ─── 10. DATABASE CONVENTIONS ───────────────────────────────
+#
+# TABLE CONVENTIONS:
+# - All tables use UUID primary keys (auto-generated)
+# - All tables have created_at (timestamptz, auto-set)
+# - Most tables have updated_at (timestamptz, auto-updated)
+# - Use text for enums (not PostgreSQL ENUM type) for flexibility
+# - Use numeric(10,2) for money fields (INR)
+# - Use text[] for arrays (occasion_tags, images, etc.)
+# - Use jsonb for flexible structured data (billing_address, metadata)
+#
+# NAMING:
+# - Tables: snake_case, plural (products, cart_items, product_reviews)
+# - Columns: snake_case (seller_id, created_at, is_published)
+# - Indexes: idx_{table}_{columns} (idx_products_seller_id)
+# - Foreign keys: {column}_fk or use Supabase naming convention
+#
+# INDEXES (must exist):
+# - products(seller_id), products(category), products(price)
+# - products: GIN index on ts_vector(title, description) for full-text search
+# - products: GIN index on occasion_tags for array search
+# - orders(buyer_id, created_at DESC), orders(seller_id, status)
+# - messages(chat_id, created_at DESC)
+# - notifications(user_id, is_read, created_at DESC)
+# - product_reviews(product_id, created_at DESC)
+# - vendor_reviews(seller_id, created_at DESC)
+# - seller_profiles(store_slug) UNIQUE
+# - cart_items: UNIQUE(buyer_id, product_id, variant_id)
+# - wishlist_items: UNIQUE(wishlist_id, product_id)
+#
+# 22 TABLES:
+# profiles, seller_profiles, corporate_profiles, admin_profiles,
+# products, product_variants, product_notify_me,
+# cart_items, addresses,
+# orders, custom_order_requests, bulk_enquiries,
+# payments, payouts,
+# chats, messages,
+# product_reviews, vendor_reviews,
+# notifications,
+# wishlists, wishlist_items,
+# collections, collection_products,
+# return_requests, disputes,
+# admin_audit_log, search_logs
+
+# ─── 11. AI INTEGRATION RULES ───────────────────────────────
+#
+# MODEL: claude-sonnet-4-20250514
+#
+# CONFIGURATIONS:
+# - Structured output (JSON): temperature=0, max_tokens=1024
+# - Conversational assist: temperature=0.7, max_tokens=2048
+#
+# AI FEATURES:
+# 1. Gift Quiz interpretation (Domain 8) — structured JSON output
+# 2. Search query enhancement (Domain 7) — natural language → filters
+# 3. Review sentiment analysis (Domain 14) — positive/neutral/negative
+# 4. Review moderation (Domain 14) — hate speech, profanity, PII screening
+# 5. Custom order assist (Domain 10) — improve buyer descriptions
+# 6. Search log analysis (Domain 7) — weekly batch, unmet demand
+# 7. Analytics insight (Domain 19) — weekly plain-English seller insight
+#
+# MANDATORY RULES:
+# - NEVER pass raw user text to AI. Always sanitize first.
+# - ALWAYS validate AI JSON output against expected schema. Reject malformed.
+# - EVERY AI feature MUST have a non-AI fallback path.
+# - AI is NEVER the sole decision-maker for anything affecting accounts, money, or content visibility.
+# - AI CANNOT: make business decisions, access user PII beyond what's passed, send communications, process payments, or access DB directly.
+# - ALL AI calls logged with: input (redacted PII), output, tokens used, latency, timestamp.
+# - Rate limit: max 50 AI calls/min platform-wide. Queue excess.
+# - Timeout: 10 seconds per call. If exceeded → return fallback.
+# - Cost tracking: daily token budget. Alert at 80%. Hard-stop at 100%.
+
+# ─── 12. CACHING STRATEGY ───────────────────────────────────
+#
+# ┌──────────────┬─────────────────┬──────────────────────────────────┐
+# │ Layer        │ Technology      │ TTL                              │
+# ├──────────────┼─────────────────┼──────────────────────────────────┤
+# │ CDN/Edge     │ Vercel Edge     │ Public pages: 5 min              │
+# │              │                 │ Static assets: 1 year            │
+# │ API Response │ Cache-Control   │ SSR pages: s-maxage=300          │
+# │              │                 │ Storefront: s-maxage=300         │
+# │              │                 │ Collections: s-maxage=300        │
+# │              │                 │ Product detail: s-maxage=60      │
+# │ Database     │ Materialized    │ Trending products: 1 hour        │
+# │              │ Views           │ Analytics aggregates: 15 min     │
+# │              │                 │ Platform averages: daily         │
+# │ Application  │ Redis (Upstash) │ Session data: 7 days             │
+# │              │                 │ Rate limits: sliding window      │
+# │              │                 │ View count debounce: 5 min       │
+# │              │                 │ Search suggestions: 5 min        │
+# │              │                 │ Feed per user: 5 min             │
+# │              │                 │ Guest feed: 2 min                │
+# └──────────────┴─────────────────┴──────────────────────────────────┘
+
+# ─── 13. BACKGROUND JOBS (Edge Functions) ───────────────────
+#
+# ┌────────────────────────────┬──────────────────┬──────────────────────────────────┐
+# │ Job                        │ Schedule         │ Description                      │
+# ├────────────────────────────┼──────────────────┼──────────────────────────────────┤
+# │ Trending recomputation     │ Hourly           │ Top 100 products by orders (7d)  │
+# │ Verification expiry        │ Daily 00:00 IST  │ Deactivate expired badges        │
+# │ Auto-cancel custom orders  │ Hourly           │ Cancel accepted, unpaid after 48h│
+# │ Auto-complete orders       │ Daily 06:00 IST  │ Complete delivered after 7 days   │
+# │ Return request timeout     │ Hourly           │ Escalate after 48h no response   │
+# │ Custom request expiry      │ Daily            │ Close requests past 30 days      │
+# │ Payout processing          │ Daily 10:00 IST  │ Process T+2 eligible payouts     │
+# │ AI weekly insight          │ Mon 09:00 IST    │ Generate seller analytics insight │
+# │ AI review sentiment        │ Daily 02:00 IST  │ Batch process review sentiments  │
+# │ Notify-me stock alerts     │ On stock change  │ Email subscribers on restock     │
+# │ Search log cleanup         │ Weekly           │ Archive logs older than 90 days  │
+# │ Dispute SLA alerts         │ Hourly           │ Alert for disputes near 72h SLA  │
+# └────────────────────────────┴──────────────────┴──────────────────────────────────┘
+
+# ─── 14. ERROR HANDLING ─────────────────────────────────────
+#
+# FRONTEND:
+# - React Error Boundary wraps all pages
+# - Shows branded error screen (not raw stack trace)
+# - Network errors: show toast with retry option
+# - Optimistic updates: rollback on server failure
+#
+# BACKEND:
+# - All errors caught by middleware
+# - Logged with: request ID, user ID, endpoint, stack trace, timestamp
+# - External service failures (Razorpay, Claude, Resend):
+#   → Retry once after 1 second
+#   → If still failing: log, notify admin, return user-friendly error
+# - NEVER expose stack traces or internal details to the client
+#
+# MONITORING:
+# - Track error rates per endpoint
+# - Alert if > 1% error rate in 5 min window
+# - Track P95 latency per endpoint
+# - Alert if P95 > 2 seconds
+
+# ─── 15. TESTING STRATEGY ───────────────────────────────────
+#
+# ┌──────────────┬──────────────────────┬──────────────────────────────┐
+# │ Type         │ Coverage Target      │ Tools                        │
+# ├──────────────┼──────────────────────┼──────────────────────────────┤
+# │ Unit         │ 90%+ on domain/      │ Vitest                       │
+# │              │ services, VOs,       │                              │
+# │              │ validation           │                              │
+# │ Integration  │ All API routes,      │ Vitest + Supabase local      │
+# │              │ DB operations        │                              │
+# │ E2E          │ Critical user flows  │ Playwright                   │
+# │              │ (signup, browse,     │                              │
+# │              │ checkout, orders)    │                              │
+# │ Load         │ Search, feed,        │ k6                           │
+# │              │ checkout @ 1000 CCU  │                              │
+# │ Security     │ SQL injection, XSS,  │ Manual + OWASP ZAP           │
+# │              │ CSRF, auth bypass,   │                              │
+# │              │ RLS violations       │                              │
+# └──────────────┴──────────────────────┴──────────────────────────────┘
+
+# ─── 16. CODE STYLE & CONVENTIONS ───────────────────────────
+#
+# TYPESCRIPT:
+# - Strict mode enabled. No `any` types.
+# - Use `interface` for entities, `type` for unions/intersections.
+# - Prefer `const` over `let`. Never use `var`.
+# - Use early returns to reduce nesting.
+# - Max function length: 50 lines (aim for 20-30).
+# - Max file length: 200 lines (use case files: max 100 lines).
+#
+# NAMING:
+# - Files: kebab-case (user-repository.ts, place-order.ts)
+# - Types/Interfaces: PascalCase (Product, OrderStatus)
+# - Functions: camelCase (placeOrder, getStorefront)
+# - Constants: SCREAMING_SNAKE_CASE (MAX_IMAGES, PLATFORM_FEE_RATE)
+# - Booleans: prefix with is/has/can/should (isPublished, hasVariants)
+#
+# IMPORTS:
+# - Use path aliases: @/domain, @/infrastructure, @/application, @/presentation
+# - Group imports: 1) external libs, 2) domain, 3) infrastructure, 4) application, 5) relative
+# - No circular imports.
+#
+# COMPONENTS:
+# - Prefer React Server Components (RSC) for data fetching
+# - Client components only when needed (interactivity, hooks)
+# - Mark client components with 'use client' at top
+# - No data fetching in client components — pass as props from server
+#
+# COMMENTS:
+# - Document WHY, not WHAT
+# - All domain services have JSDoc explaining business rules
+# - All API routes have JSDoc with: method, auth, rate limit, description
+
+# ─── 17. COMMIT & PR CONVENTIONS ────────────────────────────
+#
+# COMMIT MESSAGE FORMAT:
+# <type>(<domain>): <description>
+#
+# Types: feat, fix, refactor, docs, test, chore, perf, security
+# Domain: auth, products, orders, cart, payments, chat, reviews, etc.
+#
+# Examples:
+# feat(products): add variant price modifier support
+# fix(orders): prevent double order creation on webhook retry
+# security(payments): validate Razorpay webhook signature
+# test(reviews): add unit tests for eligibility service
+#
+# PR REQUIREMENTS:
+# - Link to the task/domain from the engineering task document
+# - All tests passing
+# - No TypeScript errors
+# - Zod validation on all new API inputs
+# - Rate limiting configured for all new endpoints
+# - RLS policy added for any new table
+# - Error handling follows standard format
+# - No console.log in production code (use structured logger)
+
+# ─── 18. ENVIRONMENT VARIABLES ──────────────────────────────
+#
+# REQUIRED (.env.local for dev, Vercel for prod):
+#
+# # Supabase
+# NEXT_PUBLIC_SUPABASE_URL=
+# NEXT_PUBLIC_SUPABASE_ANON_KEY=
+# SUPABASE_SERVICE_ROLE_KEY=          # Server-only. NEVER expose to client.
+#
+# # Razorpay
+# RAZORPAY_KEY_ID=                    # Public key (safe for frontend SDK)
+# RAZORPAY_KEY_SECRET=                # Server-only. NEVER expose to client.
+# RAZORPAY_WEBHOOK_SECRET=            # For webhook signature verification
+#
+# # Claude AI
+# ANTHROPIC_API_KEY=                  # Server-only.
+#
+# # Resend (Email)
+# RESEND_API_KEY=                     # Server-only.
+#
+# # Redis (Upstash)
+# UPSTASH_REDIS_REST_URL=
+# UPSTASH_REDIS_REST_TOKEN=
+#
+# # App
+# NEXT_PUBLIC_APP_URL=                # e.g. https://tinted.in
+# PLATFORM_FEE_RATE=0.01             # 1% commission
+
+# ─── 19. PERFORMANCE TARGETS ────────────────────────────────
+#
+# - SSR pages: < 1 second TTFB
+# - API responses: < 500ms P95
+# - Search autocomplete: < 50ms P95
+# - Image load: < 2 seconds (use WebP, lazy loading)
+# - Largest Contentful Paint: < 2.5 seconds
+# - First Input Delay: < 100ms
+# - Cumulative Layout Shift: < 0.1
+# - Lighthouse score: > 90 on all metrics
+
+# ─── 20. DEPLOYMENT ─────────────────────────────────────────
+#
+# - Platform: Vercel
+# - Branch strategy: main (production), develop (staging), feature/* (PRs)
+# - Preview deployments on every PR
+# - Production deploys only from main branch
+# - Environment variables set per environment in Vercel dashboard
+# - Supabase migrations: use Supabase CLI, version-controlled in /supabase/migrations/
+
+# ─── 21. TASK FILE PROTECTION (CRITICAL) ─────────────────────
+#
+# The following files are PROTECTED and MUST NOT be modified without explicit user approval:
+#
+# PROTECTED FILES:
+# - Tinted_Engineering_Tasks_Part1.md
+# - Tinted_Engineering_Tasks_Part2.md
+# - Tinted_Engineering_Tasks_Part3.md
+# - Tinted_Master_PRD.md
+#
+# IF YOUR IMPLEMENTATION CONFLICTS WITH A TASK FILE:
+#
+# You MUST stop and report the conflict in EXACTLY this format:
+#
+# ┌──────────────────────────────────────────────────────────────┐
+# │ ⚠️ TASK FILE CONFLICT DETECTED                              │
+# ├──────────────────────────────────────────────────────────────┤
+# │                                                              │
+# │ 1) CONFLICT / ERROR:                                         │
+# │    [Describe what the conflict or error is.                  │
+# │     Why does the current task specification not work?]       │
+# │                                                              │
+# │ 2) ORIGINAL TASK (from task file):                           │
+# │    [Quote the exact text from the task file that conflicts.  │
+# │     Include file name and section number.]                   │
+# │                                                              │
+# │ 3) PROPOSED CHANGE:                                          │
+# │    [Describe the exact change you want to make to the task   │
+# │     file, showing the replacement text.]                     │
+# │                                                              │
+# └──────────────────────────────────────────────────────────────┘
+#
+# THEN WAIT. Do NOT proceed until the user says "proceed" or approves.
+#
+# RULES:
+# - NEVER silently deviate from the task files.
+# - NEVER modify task files without showing the conflict report first.
+# - NEVER assume a task is wrong — always ask.
+# - If the user says "proceed", make the change and continue implementation.
+# - If the user rejects, implement exactly as the task file specifies.
+# - Log all approved deviations as comments in the code with:
+#   // DEVIATION: [brief reason] — Approved by user on [date]
+
+# ═══════════════════════════════════════════════════════════════
+# END OF RULES
+# ═══════════════════════════════════════════════════════════════
