@@ -1,0 +1,5 @@
+-- ─── ADD REQUEST TYPE AND METADATA TO CUSTOM REQUESTS ───
+
+ALTER TABLE public.custom_order_requests 
+  ADD COLUMN IF NOT EXISTS request_type TEXT NOT NULL DEFAULT 'Custom Handmade Product',
+  ADD COLUMN IF NOT EXISTS metadata JSONB DEFAULT '{}'::JSONB;

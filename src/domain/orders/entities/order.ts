@@ -1,13 +1,5 @@
-/**
- * Domain Entity: Order
- * Covers all 4 order types with their lifecycle.
- */
-export type OrderType = "direct" | "custom" | "custom_request" | "bulk_enquiry";
-
 export type OrderStatus =
-  | "pending"
   | "accepted"
-  | "declined"
   | "paid"
   | "processing"
   | "shipped"
@@ -17,47 +9,55 @@ export type OrderStatus =
   | "return_requested"
   | "refunded";
 
+export interface OrderItem {
+  id: string;
+  orderId: string;
+  productId: string;
+  variantId: string | null;
+  quantity: number;
+  unitPrice: number;
+  personalisationDetails: string | null;
+  createdAt: Date;
+  productTitle?: string;
+  productThumbnailUrl?: string | null;
+  variantName?: string | null;
+}
+
 export interface Order {
   id: string;
   buyerId: string;
   sellerId: string;
-  productId: string | null;
-  variantId: string | null;
-  orderType: OrderType;
   status: OrderStatus;
-  quantity: number;
-  unitPrice: number;
   totalPrice: number;
   shippingCost: number;
   giftWrapCost: number;
   platformFee: number;
   giftMessage: string | null;
   noteToSeller: string | null;
-  personalisationDetails: string | null;
-  addressId: string;
+  addressId: string | null;
   checkoutSessionId: string | null;
   trackingUrl: string | null;
-  estimatedDeliveryDate: string | null;
+  estimatedDeliveryDate: Date | null;
   cancelledAt: Date | null;
   cancellationReason: string | null;
   createdAt: Date;
   updatedAt: Date;
+  items?: OrderItem[];
+  shippingAddress?: {
+    label: string;
+    line1: string;
+    line2: string | null;
+    city: string;
+    state: string;
+    pincode: string;
+  } | null;
 }
 
-/**
- * Valid status transitions.
- * Key = current status, Value = array of allowed next statuses.
- */
-export const ORDER_STATUS_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
-  pending: ["accepted", "declined", "paid", "cancelled"],
-  accepted: ["paid", "cancelled"],
-  declined: [],
-  paid: ["processing", "cancelled"],
-  processing: ["shipped"],
-  shipped: ["delivered"],
-  delivered: ["completed", "return_requested"],
-  completed: [],
-  cancelled: [],
-  return_requested: ["refunded"],
-  refunded: [],
-};
+export interface OrderStatusLog {
+  id: string;
+  orderId: string;
+  userId: string;
+  oldStatus: string | null;
+  newStatus: string;
+  timestamp: Date;
+}

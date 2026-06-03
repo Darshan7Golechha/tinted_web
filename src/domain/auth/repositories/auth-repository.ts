@@ -24,6 +24,9 @@ export interface AuthRepository {
   /** Authenticate an existing user. */
   signIn(params: SignInParams): Promise<Session>;
 
+  /** Authenticate using an OAuth provider. Returns the OAuth URL to redirect to. */
+  signInWithOAuth(provider: 'google', redirectTo: string): Promise<string>;
+
   /** Terminate the current session. */
   signOut(): Promise<void>;
 

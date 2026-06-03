@@ -1,0 +1,384 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
+import {
+  Package,
+  MapPin,
+  Clock,
+  Gift,
+  Truck,
+  AlertTriangle,
+  ChevronLeft,
+  Loader2,
+  CheckCircle,
+} from "lucide-react";
+import { Button } from "@/presentation/components/ui/button";
+import { Order, OrderStatus } from "@/domain/orders/entities/order";
+
+interface Props {
+  order: Order;
+  isCancelable: boolean;
+}
+
+const STATUS_TIMELINE: { status: OrderStatus; label: string; desc: string }[] = [
+  { status: "paid", label: "Placed", desc: "Order placed & payment confirmed" },
+  { status: "processing", label: "Processing", desc: "Artisan is preparing your order" },
+  { status: "shipped", label: "Shipped", desc: "Order handed over to courier" },
+  { status: "delivered", label: "Delivered", desc: "Order delivered to destination" },
+];
+
+const STATUS_THEMES: Record<string, { text: string; bg: string }> = {
+  accepted: { text: "text-amber-700", bg: "bg-amber-100" },
+  paid: { text: "text-blue-700", bg: "bg-blue-100" },
+  processing: { text: "text-yellow-700", bg: "bg-yellow-100" },
+  shipped: { text: "text-purple-700", bg: "bg-purple-100" },
+  delivered: { text: "text-green-700", bg: "bg-green-100" },
+  completed: { text: "text-emerald-700", bg: "bg-emerald-100" },
+  cancelled: { text: "text-red-700", bg: "bg-red-100" },
+  return_requested: { text: "text-orange-700", bg: "bg-orange-100" },
+  refunded: { text: "text-gray-700", bg: "bg-gray-100" },
+};
+
+export default function OrderDetailClient({ order, isCancelable }: Props) {
+  const router = useRouter();
+  const [isPending, startTransition] = useTransition();
+  const [showCancelModal, setShowCancelModal] = useState(false);
+  const [cancelReason, setCancelReason] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  // Status mapping
+  let currentStatusIndex = STATUS_TIMELINE.findIndex((s) => s.status === order.status);
+  if (order.status === "completed") {
+    currentStatusIndex = 3; // Index of delivered
+  }
+  const theme = STATUS_THEMES[order.status] || { text: "text-gray-700", bg: "bg-gray-100" };
+
+  const handleCancelSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!cancelReason.trim()) return;
+
+    setError(null);
+    startTransition(async () => {
+      try {
+        const res = await fetch(`/api/orders/${order.id}/cancel`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ reason: cancelReason }),
+        });
+
+        const json = await res.json();
+        if (!res.ok) {
+          setError(json.error?.message || "Failed to cancel order.");
+          return;
+        }
+
+        setShowCancelModal(false);
+        router.refresh();
+      } catch {
+        setError("An error occurred. Please try again.");
+      }
+    });
+  };
+
+  const handleMarkDelivered = () => {
+    setError(null);
+    startTransition(async () => {
+      try {
+        const res = await fetch(`/api/orders/${order.id}/status`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status: "delivered" }),
+        });
+
+        const json = await res.json();
+        if (!res.ok) {
+          setError(json.error?.message || "Failed to update order status.");
+          return;
+        }
+
+        router.refresh();
+      } catch {
+        setError("Failed to update status.");
+      }
+    });
+  };
+
+  return (
+    <div className="max-w-4xl mx-auto px-4 py-8 space-y-8">
+      {/* Header Back button */}
+      <div className="flex items-center gap-2">
+        <Link href="/orders" className="text-gray-500 hover:text-gray-900 transition-colors flex items-center gap-1 text-sm font-medium">
+          <ChevronLeft className="w-4 h-4" /> Back to Orders
+        </Link>
+      </div>
+
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border-b pb-6">
+        <div>
+          <h1 className="text-2xl font-bold font-display text-gray-900">
+            Order Details
+          </h1>
+          <p className="text-xs text-gray-400 mt-1 font-mono">ID: {order.id}</p>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <span className={`px-3 py-1 rounded-full text-xs font-bold ${theme.bg} ${theme.text}`}>
+            {order.status.toUpperCase()}
+          </span>
+          {isCancelable && (
+            <Button
+              onClick={() => setShowCancelModal(true)}
+              variant="outline"
+              size="sm"
+              className="rounded-xl bg-red-600 hover:bg-red-700 text-white border-transparent hover:bg-red-700/90 hover:text-white"
+            >
+              Cancel Order
+            </Button>
+          )}
+          {order.status === "shipped" && (
+            <Button
+              onClick={handleMarkDelivered}
+              disabled={isPending}
+              size="sm"
+              className="rounded-xl bg-green-600 hover:bg-green-700 text-white font-semibold"
+            >
+              {isPending ? (
+                <><Loader2 className="w-3.5 h-3.5 animate-spin" /> Updating...</>
+              ) : (
+                "Mark as Delivered"
+              )}
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {error && (
+        <div className="p-4 bg-red-50 border border-red-200 text-red-700 rounded-xl text-sm flex items-start gap-2">
+          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+          <span>{error}</span>
+        </div>
+      )}
+
+      {/* Progress Timeline */}
+      {order.status !== "cancelled" && order.status !== "refunded" && order.status !== "return_requested" && (
+        <div className="bg-white border rounded-2xl p-6 shadow-sm">
+          <h2 className="text-base font-bold text-gray-900 mb-6 flex items-center gap-2">
+            <Truck className="w-4.5 h-4.5 text-indigo-500" />
+            Tracking Status
+          </h2>
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-6 relative">
+            {STATUS_TIMELINE.map((step, idx) => {
+              const isCompleted = idx <= currentStatusIndex;
+              const isCurrent = idx === currentStatusIndex;
+
+              return (
+                <div key={step.status} className="flex md:flex-col items-start gap-4 md:gap-2 relative">
+                  <div className="flex flex-col items-center">
+                    <div
+                      className={`w-6 h-6 rounded-full flex items-center justify-center border text-xs font-bold transition-all duration-300
+                      ${isCompleted ? "bg-indigo-600 border-indigo-600 text-white" : "border-gray-200 text-gray-400 bg-white"}`}
+                    >
+                      {isCompleted ? "✓" : idx + 1}
+                    </div>
+                  </div>
+                  <div>
+                    <p className={`text-xs font-bold ${isCurrent ? "text-indigo-600" : isCompleted ? "text-gray-900" : "text-gray-400"}`}>
+                      {step.label}
+                    </p>
+                    <p className="text-[10px] text-gray-400 leading-normal mt-0.5">{step.desc}</p>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {order.status === "cancelled" && (
+        <div className="bg-red-50/50 border border-red-100 text-red-900 p-5 rounded-2xl flex gap-3 items-start">
+          <AlertTriangle className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
+          <div className="space-y-1.5 text-sm">
+            <h3 className="font-bold">This order was cancelled</h3>
+            <p className="text-xs text-red-700 leading-relaxed">
+              <strong>Reason:</strong> {order.cancellationReason || "No reason specified."}
+            </p>
+            {order.cancelledAt && (
+              <p suppressHydrationWarning className="text-[10px] text-red-500 font-mono">
+                Cancelled on: {order.cancelledAt.toLocaleString()}
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Main Order Specs columns */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        {/* Left Column: Items */}
+        <div className="lg:col-span-2 space-y-6">
+          <div className="bg-white border rounded-2xl p-6 shadow-sm space-y-4">
+            <h2 className="text-base font-bold text-gray-900 border-b pb-3 flex items-center gap-2">
+              <Package className="w-4.5 h-4.5 text-indigo-500" />
+              Order Items
+            </h2>
+            <div className="divide-y divide-gray-100">
+              {order.items?.map((item) => (
+                <div key={item.id} className="py-4 first:pt-0 last:pb-0 flex items-start justify-between gap-4">
+                  <div className="flex gap-4">
+                    {item.productThumbnailUrl ? (
+                      <img
+                        src={item.productThumbnailUrl}
+                        alt={item.productTitle || "Product thumbnail"}
+                        className="w-16 h-16 object-cover rounded-xl border shrink-0"
+                      />
+                    ) : (
+                      <div className="w-16 h-16 bg-gray-50 border rounded-xl flex items-center justify-center text-gray-400 shrink-0">
+                        <Package className="w-8 h-8" />
+                      </div>
+                    )}
+                    <div>
+                      <p className="text-sm font-semibold text-gray-900">
+                        {item.productTitle || `Product ${item.productId}`}
+                      </p>
+                      <p className="text-xs text-gray-400 mt-0.5">
+                        Quantity: <span className="font-medium text-gray-700">{item.quantity}</span> · Unit price: <span className="font-medium text-gray-700">₹{item.unitPrice}</span>
+                      </p>
+                      {item.variantName && (
+                        <p className="text-xxs text-gray-500 mt-1">
+                          Variant: <span className="font-medium text-gray-700">{item.variantName}</span>
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                  <span className="font-bold text-sm text-gray-900 shrink-0">
+                    ₹{item.unitPrice * item.quantity}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Right Column: Pricing & Delivery info */}
+        <div className="space-y-6">
+          {/* Shipping Address */}
+          <div className="bg-white border rounded-2xl p-6 shadow-sm space-y-3">
+            <h3 className="font-bold text-sm text-gray-900 flex items-center gap-1.5">
+              <MapPin className="w-4 h-4 text-indigo-500" /> Shipping Info
+            </h3>
+            {order.shippingAddress ? (
+              <div className="text-xs text-gray-600 leading-relaxed">
+                <p className="font-semibold text-gray-900 capitalize">{order.shippingAddress.label}</p>
+                <p>{order.shippingAddress.line1}</p>
+                {order.shippingAddress.line2 && <p>{order.shippingAddress.line2}</p>}
+                <p>{order.shippingAddress.city}, {order.shippingAddress.state} - {order.shippingAddress.pincode}</p>
+              </div>
+            ) : (
+              <p className="text-xs text-gray-500 leading-normal">
+                Address ID Reference: <span className="font-mono text-gray-700">{order.addressId || "N/A"}</span>
+              </p>
+            )}
+            {order.trackingUrl && (
+              <div className="pt-2 border-t mt-2 space-y-1">
+                <p className="text-[10px] text-gray-400 font-bold uppercase">Tracking Details</p>
+                <a
+                  href={order.trackingUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-xs text-indigo-600 hover:underline font-medium break-all"
+                >
+                  {order.trackingUrl}
+                </a>
+              </div>
+            )}
+            {order.estimatedDeliveryDate && (
+              <p suppressHydrationWarning className="text-xs text-gray-600">
+                Estimated Delivery: <strong suppressHydrationWarning>{order.estimatedDeliveryDate.toLocaleDateString()}</strong>
+              </p>
+            )}
+          </div>
+
+          {/* Pricing Invoice Summary */}
+          <div className="bg-white border rounded-2xl p-6 shadow-sm space-y-4">
+            <h3 className="font-bold text-sm text-gray-900 border-b pb-2">Price Breakdown</h3>
+            <div className="space-y-2 text-xs">
+              <div className="flex justify-between text-gray-500">
+                <span>Items Subtotal</span>
+                <span className="font-semibold text-gray-900">
+                  ₹{order.totalPrice - order.shippingCost - order.giftWrapCost}
+                </span>
+              </div>
+              <div className="flex justify-between text-gray-500">
+                <span>Shipping cost</span>
+                <span className="font-semibold text-gray-900">
+                  {order.shippingCost === 0 ? "Free" : `₹${order.shippingCost}`}
+                </span>
+              </div>
+              {order.giftWrapCost > 0 && (
+                <div className="flex justify-between text-gray-500">
+                  <span>Gift Wrapping</span>
+                  <span className="font-semibold text-gray-900">₹{order.giftWrapCost}</span>
+                </div>
+              )}
+              <div className="border-t pt-2.5 flex justify-between text-sm font-bold text-gray-900">
+                <span>Grand Total</span>
+                <span>₹{order.totalPrice}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Cancellation Modal */}
+      {showCancelModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="bg-white border rounded-2xl max-w-md w-full p-6 shadow-xl space-y-4 animate-in zoom-in-95 duration-200">
+            <div>
+              <h3 className="text-lg font-bold text-gray-900">Cancel Order</h3>
+              <p className="text-xs text-gray-400 mt-1">
+                You can cancel this order for a full refund within 2 hours of placement.
+              </p>
+            </div>
+
+            <form onSubmit={handleCancelSubmit} className="space-y-3">
+              <div>
+                <label htmlFor="reason" className="block text-xs font-semibold text-gray-700 mb-1">
+                  Reason for cancellation
+                </label>
+                <textarea
+                  id="reason"
+                  rows={3}
+                  required
+                  maxLength={500}
+                  placeholder="Tell us why you are cancelling this order (max 500 chars)"
+                  value={cancelReason}
+                  onChange={(e) => setCancelReason(e.target.value)}
+                  className="flex w-full rounded-xl border border-input bg-background px-3 py-2 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 resize-none"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => setShowCancelModal(false)}
+                  size="sm"
+                >
+                  Close
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={isPending || !cancelReason.trim()}
+                  size="sm"
+                  className="bg-red-600 hover:bg-red-700 text-white rounded-xl font-semibold"
+                >
+                  {isPending ? "Cancelling..." : "Confirm Cancellation"}
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

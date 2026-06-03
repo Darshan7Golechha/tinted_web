@@ -2,6 +2,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { SignupForm } from "@/presentation/components/auth/signup-form";
 import { handleSignup } from "./actions";
+import { handleGoogleSignIn } from "../login/actions";
+import { Button } from "@/presentation/components/ui/button";
 
 export default function SignupPage() {
   return (
@@ -57,6 +59,29 @@ export default function SignupPage() {
                 Log in
               </Link>
             </p>
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <form action={async () => {
+              "use server";
+              await handleGoogleSignIn();
+            }}>
+              <Button variant="outline" className="w-full">
+                Google
+              </Button>
+            </form>
+            <Button variant="outline" className="w-full">
+              Apple
+            </Button>
+          </div>
+
+          <div className="relative">
+            <div className="absolute inset-0 flex items-center">
+              <span className="w-full border-t" />
+            </div>
+            <div className="relative flex justify-center text-xs uppercase">
+              <span className="bg-background px-2 text-muted-foreground">Or sign up with email</span>
+            </div>
           </div>
 
           <SignupForm onSubmit={handleSignup} />

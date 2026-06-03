@@ -11,6 +11,7 @@ describe("SignupUseCase", () => {
     mockRepo = {
       signUp: vi.fn(),
       signIn: vi.fn(),
+      signInWithOAuth: vi.fn(),
       signOut: vi.fn(),
       getSession: vi.fn(),
       getCurrentUser: vi.fn(),

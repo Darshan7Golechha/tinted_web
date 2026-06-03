@@ -6,12 +6,18 @@ import { createServerSupabaseClient } from "@/infrastructure/supabase/server";
 import { SupabaseAuthRepository } from "@/infrastructure/auth/supabase/supabase-auth-repository";
 import { ConflictError, ValidationError } from "@/domain/shared/errors";
 
+import { headers } from "next/headers";
+
 export async function handleSignup(data: SignupInput) {
   try {
     const supabase = await createServerSupabaseClient();
     const authRepository = new SupabaseAuthRepository(supabase);
     const signupUseCase = new SignupUseCase(authRepository);
-    const origin = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+    
+    const headersList = await headers();
+    const host = headersList.get("host");
+    const protocol = process.env.NODE_ENV === "development" ? "http" : "https";
+    const origin = process.env.NEXT_PUBLIC_APP_URL || `${protocol}://${host}`;
 
     await signupUseCase.execute({
       ...data,
