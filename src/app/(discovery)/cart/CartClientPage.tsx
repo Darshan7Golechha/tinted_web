@@ -107,7 +107,7 @@ export default function CartClientPage({ initialCart }: Props) {
         setError(json.error?.message || "Failed to update quantity.");
         await refreshCart();
       } else {
-        window.dispatchEvent(new Event("cart-updated"));
+        window.dispatchEvent(new CustomEvent("tinted:badge-update", { detail: { type: "cart" } }));
       }
     } catch {
       setError("Failed to communicate with server.");
@@ -169,7 +169,7 @@ export default function CartClientPage({ initialCart }: Props) {
         setError(json.error?.message || "Failed to remove item.");
         await refreshCart();
       } else {
-        window.dispatchEvent(new Event("cart-updated"));
+        window.dispatchEvent(new CustomEvent("tinted:badge-update", { detail: { type: "cart" } }));
         router.refresh();
       }
     } catch {

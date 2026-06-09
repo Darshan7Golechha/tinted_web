@@ -8,7 +8,8 @@ import {
   Bell,
   Search,
   Plus,
-  BookOpen
+  BookOpen,
+  MessageSquare
 } from "lucide-react";
 import { Button } from "@/presentation/components/ui/button";
 
@@ -22,6 +23,7 @@ export default function DashboardLayout({
     { name: "Products", href: "/dashboard/products", icon: Package },
     { name: "Orders", href: "/dashboard/orders", icon: ShoppingBag },
     { name: "Catalog", href: "/dashboard/catalog", icon: BookOpen },
+    { name: "Chats", href: "/chats", icon: MessageSquare },
     { name: "Settings", href: "/dashboard/settings", icon: Settings },
   ];
 

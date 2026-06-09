@@ -191,7 +191,7 @@ export default function CheckoutClientPage({ initialCart, initialAddresses }: Pr
         }
 
         // Trigger cart badge count update in header
-        window.dispatchEvent(new Event("cart-updated"));
+        window.dispatchEvent(new CustomEvent("tinted:badge-update", { detail: { type: "cart" } }));
 
         alert(`Order placed successfully! Redirecting to your order history...`);
         router.push("/orders");

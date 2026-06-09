@@ -40,11 +40,26 @@ export default async function OrderDetailPage({ params }: Props) {
     redirect("/orders");
   }
 
+  // Fetch product reviews written by the buyer for this order
+  const { data: reviewedItems } = await supabase
+    .from("product_reviews")
+    .select("product_id")
+    .eq("order_id", orderId)
+    .eq("buyer_id", user.id);
+
+  const initialReviewedProductIds = reviewedItems?.map((r) => r.product_id) || [];
+
   // Cancel window validation
   const twoHoursMs = 2 * 60 * 60 * 1000;
   const isCancelable =
     (order.status === "paid" || order.status === "accepted") &&
     (Date.now() - order.createdAt.getTime()) < twoHoursMs;
 
-  return <OrderDetailClient order={order} isCancelable={isCancelable} />;
+  return (
+    <OrderDetailClient
+      order={order}
+      isCancelable={isCancelable}
+      initialReviewedProductIds={initialReviewedProductIds}
+    />
+  );
 }

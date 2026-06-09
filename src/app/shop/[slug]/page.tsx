@@ -7,6 +7,7 @@ import Link from "next/link";
 import { MapPin, ShieldCheck, BadgeCheck, Package2, Star, Truck } from "lucide-react";
 import StorefrontTabs from "@/app/shop/[slug]/StorefrontTabs";
 import CatalogDownloadButton from "@/app/shop/[slug]/CatalogDownloadButton";
+import MessageArtisanButton from "@/presentation/components/chat/MessageArtisanButton";
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -81,6 +82,7 @@ async function getStorefrontData(slug: string) {
     products: products ?? [],
     catalogs: catalogs ?? [],
     isAuthenticated: !!user,
+    user,
     isVerifiedActive,
     memberSince: new Date(sellerProfile.created_at).getFullYear(),
   };
@@ -112,7 +114,7 @@ export default async function StorefrontPage({ params }: Props) {
   const data = await getStorefrontData(slug);
   if (!data) notFound();
 
-  const { seller, base, products, catalogs, isAuthenticated, isVerifiedActive, memberSince } = data;
+  const { seller, base, products, catalogs, isAuthenticated, user, isVerifiedActive, memberSince } = data;
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -132,43 +134,54 @@ export default async function StorefrontPage({ params }: Props) {
 
       {/* Header */}
       <div className="max-w-5xl mx-auto px-4">
-        <div className="relative mb-6 flex items-end gap-5">
-          {/* Avatar */}
-          <div className="relative -mt-16 w-28 h-28 rounded-2xl border-4 border-white bg-white shadow-lg overflow-hidden shrink-0 z-10">
-            {base?.avatar_url ? (
-              <Image src={base.avatar_url} alt={seller.store_name} fill className="object-cover" />
-            ) : (
-              <div className="w-full h-full bg-indigo-50 flex items-center justify-center">
-                <span className="text-3xl font-bold text-indigo-400">
-                  {seller.store_name.charAt(0).toUpperCase()}
-                </span>
-              </div>
-            )}
-          </div>
-
-          {/* Name + badges */}
-          <div className="pb-2 min-w-0">
-            <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-2xl font-bold text-gray-900 truncate">{seller.store_name}</h1>
-              {isVerifiedActive && (
-                <span className="inline-flex items-center gap-1 bg-indigo-600 text-white text-xs font-semibold px-2.5 py-1 rounded-full">
-                  <BadgeCheck className="w-3.5 h-3.5" />
-                  Verified
-                </span>
-              )}
-              {seller.is_bulk_ready && (
-                <span className="inline-flex items-center gap-1 bg-green-100 text-green-800 text-xs font-semibold px-2.5 py-1 rounded-full">
-                  <Package2 className="w-3 h-3" />
-                  Bulk Ready
-                </span>
+        <div className="relative mb-6 flex flex-col md:flex-row justify-between items-start md:items-end gap-5">
+          <div className="flex items-end gap-5 min-w-0">
+            {/* Avatar */}
+            <div className="relative -mt-16 w-28 h-28 rounded-2xl border-4 border-white bg-white shadow-lg overflow-hidden shrink-0 z-10">
+              {base?.avatar_url ? (
+                <Image src={base.avatar_url} alt={seller.store_name} fill className="object-cover" />
+              ) : (
+                <div className="w-full h-full bg-indigo-50 flex items-center justify-center">
+                  <span className="text-3xl font-bold text-indigo-400">
+                    {seller.store_name.charAt(0).toUpperCase()}
+                  </span>
+                </div>
               )}
             </div>
-            {(seller.city || seller.state) && (
-              <p className="text-sm text-gray-500 mt-0.5 flex items-center gap-1">
-                <MapPin className="w-3.5 h-3.5" />
-                Based in {[seller.city, seller.state].filter(Boolean).join(", ")}
-              </p>
-            )}
+
+            {/* Name + badges */}
+            <div className="pb-2 min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h1 className="text-2xl font-bold text-gray-900 truncate">{seller.store_name}</h1>
+                {isVerifiedActive && (
+                  <span className="inline-flex items-center gap-1 bg-indigo-600 text-white text-xs font-semibold px-2.5 py-1 rounded-full">
+                    <BadgeCheck className="w-3.5 h-3.5" />
+                    Verified
+                  </span>
+                )}
+                {seller.is_bulk_ready && (
+                  <span className="inline-flex items-center gap-1 bg-green-100 text-green-800 text-xs font-semibold px-2.5 py-1 rounded-full">
+                    <Package2 className="w-3 h-3" />
+                    Bulk Ready
+                  </span>
+                )}
+              </div>
+              {(seller.city || seller.state) && (
+                <p className="text-sm text-gray-500 mt-0.5 flex items-center gap-1">
+                  <MapPin className="w-3.5 h-3.5" />
+                  Based in {[seller.city, seller.state].filter(Boolean).join(", ")}
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div className="pb-2 flex-shrink-0 self-end md:self-auto w-full md:w-auto flex justify-end">
+            <MessageArtisanButton
+              sellerId={seller.id}
+              storeName={seller.store_name}
+              isAuthenticated={isAuthenticated}
+              currentUserId={user?.id || null}
+            />
           </div>
         </div>
 

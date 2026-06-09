@@ -10,6 +10,8 @@ import {
 } from "lucide-react";
 import ProductGallery from "./ProductGallery";
 import AddToCartSection from "./AddToCartSection";
+import ProductReviewsSection from "./ProductReviewsSection";
+import MessageArtisanButton from "@/presentation/components/chat/MessageArtisanButton";
 
 interface Props {
   params: Promise<{ id: string }>;
@@ -69,7 +71,37 @@ async function getProductData(id: string) {
     (!sellerProfile.verification_expires_at ||
       new Date(sellerProfile.verification_expires_at) > new Date());
 
-  return { product, sellerProfile, baseProfile, user, isVerifiedActive };
+  // Check if authenticated user has a delivered/completed order for this product within 60 days
+  let eligibleOrderId: string | null = null;
+  if (user) {
+    const cutoff = new Date(Date.now() - 60 * 24 * 60 * 60 * 1000).toISOString();
+    const { data: orderItem } = await supabase
+      .from("order_items")
+      .select("order_id, orders!inner(status, buyer_id, updated_at)")
+      .eq("product_id", id)
+      .eq("orders.buyer_id", user.id)
+      .in("orders.status", ["delivered", "completed"])
+      .gte("orders.updated_at", cutoff)
+      .limit(1)
+      .maybeSingle();
+
+    if (orderItem) {
+      // Check if buyer already reviewed this product for this order
+      const { data: existingReview } = await supabase
+        .from("product_reviews")
+        .select("id")
+        .eq("product_id", id)
+        .eq("buyer_id", user.id)
+        .eq("order_id", orderItem.order_id)
+        .maybeSingle();
+
+      if (!existingReview) {
+        eligibleOrderId = orderItem.order_id;
+      }
+    }
+  }
+
+  return { product, sellerProfile, baseProfile, user, isVerifiedActive, eligibleOrderId };
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -94,7 +126,7 @@ export default async function ProductDetailPage({ params }: Props) {
   const data = await getProductData(id);
   if (!data) notFound();
 
-  const { product, sellerProfile, baseProfile, user, isVerifiedActive } = data;
+  const { product, sellerProfile, baseProfile, user, isVerifiedActive, eligibleOrderId } = data;
 
   const images: string[] = (product.product_images ?? []).map((i: any) => i.image_url);
   const variants          = product.product_variants ?? [];
@@ -206,6 +238,7 @@ export default async function ProductDetailPage({ params }: Props) {
                       src={baseProfile.avatar_url}
                       alt={sellerProfile.store_name}
                       fill
+                      sizes="48px"
                       className="object-cover"
                     />
                   ) : (
@@ -238,17 +271,35 @@ export default async function ProductDetailPage({ params }: Props) {
                       {[sellerProfile.city, sellerProfile.state].filter(Boolean).join(", ")}
                     </p>
                   )}
-                  <Link
-                    href={`/shop/${sellerProfile.store_slug}`}
-                    className="text-xs text-indigo-600 hover:underline mt-1 inline-block"
-                  >
-                    View all products →
-                  </Link>
+                  <div className="flex items-center justify-between gap-3 mt-3 pt-3 border-t border-gray-200/50">
+                    <Link
+                      href={`/shop/${sellerProfile.store_slug}`}
+                      className="text-xs text-indigo-600 hover:underline font-semibold"
+                    >
+                      View all products →
+                    </Link>
+                    <MessageArtisanButton
+                      sellerId={product.seller_id}
+                      storeName={sellerProfile.store_name}
+                      isAuthenticated={!!user}
+                      currentUserId={user?.id || null}
+                    />
+                  </div>
                 </div>
               </div>
             )}
           </div>
         </div>
+
+        {/* ── Reviews Section ──────────────────────────────────────── */}
+        <ProductReviewsSection
+          productId={product.id}
+          isAuthenticated={!!user}
+          isSeller={user?.id === product.seller_id}
+          eligibleOrderId={eligibleOrderId}
+          productTitle={product.title}
+          storeName={sellerProfile?.store_name}
+        />
       </div>
     </div>
   );

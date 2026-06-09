@@ -16,10 +16,12 @@ import {
 } from "lucide-react";
 import { Button } from "@/presentation/components/ui/button";
 import { Order, OrderStatus } from "@/domain/orders/entities/order";
+import { ReviewModal } from "@/presentation/components/reviews/ReviewModal";
 
 interface Props {
   order: Order;
   isCancelable: boolean;
+  initialReviewedProductIds?: string[];
 }
 
 const STATUS_TIMELINE: { status: OrderStatus; label: string; desc: string }[] = [
@@ -41,12 +43,24 @@ const STATUS_THEMES: Record<string, { text: string; bg: string }> = {
   refunded: { text: "text-gray-700", bg: "bg-gray-100" },
 };
 
-export default function OrderDetailClient({ order, isCancelable }: Props) {
+export default function OrderDetailClient({
+  order,
+  isCancelable,
+  initialReviewedProductIds = [],
+}: Props) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [showCancelModal, setShowCancelModal] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
   const [error, setError] = useState<string | null>(null);
+
+  const [reviewedProductIds, setReviewedProductIds] = useState<string[]>(
+    initialReviewedProductIds
+  );
+  const [activeReviewProduct, setActiveReviewProduct] = useState<{
+    id: string;
+    title: string;
+  } | null>(null);
 
   // Status mapping
   let currentStatusIndex = STATUS_TIMELINE.findIndex((s) => s.status === order.status);
@@ -248,6 +262,35 @@ export default function OrderDetailClient({ order, isCancelable }: Props) {
                           Variant: <span className="font-medium text-gray-700">{item.variantName}</span>
                         </p>
                       )}
+                      
+                      {/* Review button */}
+                      {(order.status === "delivered" || order.status === "completed") && (
+                        <div className="mt-3">
+                          {reviewedProductIds.includes(item.productId) ? (
+                            <Button
+                              disabled
+                              size="sm"
+                              className="rounded-lg bg-green-50 text-green-700 border border-green-200 disabled:opacity-100 font-semibold px-3 py-1 h-auto text-xs"
+                            >
+                              Reviewed ✓
+                            </Button>
+                          ) : (
+                            <Button
+                              onClick={() =>
+                                setActiveReviewProduct({
+                                  id: item.productId,
+                                  title: item.productTitle || "Product",
+                                })
+                              }
+                              variant="outline"
+                              size="sm"
+                              className="rounded-lg border-indigo-200 text-indigo-600 hover:bg-indigo-50/50 hover:text-indigo-700 font-semibold px-3 py-1 h-auto text-xs"
+                            >
+                              Review
+                            </Button>
+                          )}
+                        </div>
+                      )}
                     </div>
                   </div>
                   <span className="font-bold text-sm text-gray-900 shrink-0">
@@ -378,6 +421,18 @@ export default function OrderDetailClient({ order, isCancelable }: Props) {
             </form>
           </div>
         </div>
+      )}
+      {/* Review Modal */}
+      {activeReviewProduct && (
+        <ReviewModal
+          productId={activeReviewProduct.id}
+          orderId={order.id}
+          productTitle={activeReviewProduct.title}
+          onSuccess={() => {
+            setReviewedProductIds((prev) => [...prev, activeReviewProduct.id]);
+          }}
+          onClose={() => setActiveReviewProduct(null)}
+        />
       )}
     </div>
   );

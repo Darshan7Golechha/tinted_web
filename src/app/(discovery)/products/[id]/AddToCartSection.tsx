@@ -264,7 +264,7 @@ export default function AddToCartSection({
             if (!res.ok) {
               setError(json.error?.message || "Failed to add to cart.");
             } else {
-              window.dispatchEvent(new Event("cart-updated"));
+              window.dispatchEvent(new CustomEvent("tinted:badge-update", { detail: { type: "cart" } }));
               router.push("/cart");
               router.refresh();
             }

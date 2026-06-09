@@ -127,7 +127,7 @@ export async function middleware(request: NextRequest) {
   // ── Auth-required routes ──
   const authRoutes = [
     "/cart", "/checkout", "/orders", "/wishlist",
-    "/messages", "/quiz", "/account",
+    "/messages", "/chats", "/quiz", "/account",
   ];
   const isAuthRoute = authRoutes.some((r) => pathname.startsWith(r));
   if (isAuthRoute && !user) {

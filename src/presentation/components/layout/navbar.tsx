@@ -3,13 +3,14 @@
 import Link from "next/link";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { Search, ShoppingCart, User, Menu, X, Sparkles } from "lucide-react";
+import { Search, ShoppingCart, User, Menu, X, Sparkles, MessageSquare } from "lucide-react";
 import { Button } from "@/presentation/components/ui/button";
 
 export function Navbar() {
   const [searchQuery, setSearchQuery] = useState("");
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [cartCount, setCartCount] = useState<number | null>(null);
+  const [unreadCount, setUnreadCount] = useState<number | null>(null);
   const router = useRouter();
 
   const fetchCartCount = async () => {
@@ -27,12 +28,38 @@ export function Navbar() {
     }
   };
 
+  const fetchUnreadCount = async () => {
+    try {
+      const res = await fetch("/api/chats?limit=1");
+      if (res.ok) {
+        const json = await res.json();
+        if (json?.meta) {
+          setUnreadCount(json.meta.totalUnread);
+        }
+      }
+    } catch (err) {
+      console.error("Error fetching unread count:", err);
+    }
+  };
+
   useEffect(() => {
     fetchCartCount();
+    fetchUnreadCount();
 
-    // Listen for custom events to update cart count dynamically
-    window.addEventListener("cart-updated", fetchCartCount);
-    return () => window.removeEventListener("cart-updated", fetchCartCount);
+    const handleBadgeUpdate = (e: Event) => {
+      const customEvent = e as CustomEvent<{ type: "cart" | "chats" | "notifications" }>;
+      const type = customEvent.detail?.type;
+      if (type === "cart") {
+        fetchCartCount();
+      } else if (type === "chats") {
+        fetchUnreadCount();
+      }
+    };
+
+    window.addEventListener("tinted:badge-update", handleBadgeUpdate);
+    return () => {
+      window.removeEventListener("tinted:badge-update", handleBadgeUpdate);
+    };
   }, []);
 
   const handleSearch = (e: React.FormEvent) => {
@@ -80,6 +107,16 @@ export function Navbar() {
             <Link href="/dashboard">
               <Button variant="ghost" size="sm" className="font-medium text-gray-600">
                 Sell
+              </Button>
+            </Link>
+            <Link href="/chats">
+              <Button variant="ghost" size="icon" className="text-gray-600 relative">
+                <MessageSquare className="h-5 w-5" />
+                {unreadCount !== null && unreadCount > 0 && (
+                  <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-indigo-600 text-[9px] font-bold text-white ring-2 ring-white animate-in scale-in duration-300">
+                    {unreadCount}
+                  </span>
+                )}
               </Button>
             </Link>
             <Link href="/cart">
@@ -134,6 +171,14 @@ export function Navbar() {
               {cartCount !== null && cartCount > 0 && (
                 <span className="bg-red-500 text-white text-xs font-bold px-2 py-0.5 rounded-full">
                   {cartCount}
+                </span>
+              )}
+            </Link>
+            <Link href="/chats" className="px-3 py-2 text-base font-medium text-gray-700 hover:bg-gray-50 rounded-md flex items-center justify-between">
+              <span>Messages</span>
+              {unreadCount !== null && unreadCount > 0 && (
+                <span className="bg-indigo-600 text-white text-xs font-bold px-2 py-0.5 rounded-full">
+                  {unreadCount}
                 </span>
               )}
             </Link>
