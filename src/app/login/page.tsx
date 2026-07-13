@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { LoginForm } from "@/presentation/components/auth/login-form";
-import { handleLogin } from "./actions";
+import { handleLogin, handleGoogleSignIn } from "./actions";
 import { Suspense } from "react";
 
 export default function LoginPage() {
@@ -37,9 +37,14 @@ export default function LoginPage() {
           </div>
 
           <div className="grid grid-cols-2 gap-4">
-            <Button variant="outline" className="w-full">
-              Google
-            </Button>
+            <form action={async () => {
+              "use server";
+              await handleGoogleSignIn();
+            }}>
+              <Button variant="outline" className="w-full">
+                Google
+              </Button>
+            </form>
             <Button variant="outline" className="w-full">
               Apple
             </Button>

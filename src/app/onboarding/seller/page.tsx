@@ -1,44 +1,80 @@
-import { SellerOnboardingForm } from "@/presentation/components/auth/seller-onboarding-form";
-import { handleSellerOnboarding } from "./actions";
 import { createServerSupabaseClient } from "@/infrastructure/supabase/server";
 import { redirect } from "next/navigation";
+import SellerWizard from "./SellerWizard";
 
-export default async function SellerOnboardingPage() {
+export const metadata = {
+  title: "Artisan Onboarding — Tinted",
+};
+
+interface PageProps {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+}
+
+export default async function SellerOnboardingPage({ searchParams }: PageProps) {
+  const resolvedSearchParams = await searchParams;
+  const stepParam = typeof resolvedSearchParams?.step === "string" ? parseInt(resolvedSearchParams.step, 10) : null;
+
   const supabase = await createServerSupabaseClient();
   const { data: { user } } = await supabase.auth.getUser();
 
-  if (!user) {
-    redirect("/login?redirect=/onboarding/seller");
-  }
+  if (!user) redirect("/login");
 
-  // Fetch profile to check role and if already complete
   const { data: profile } = await supabase
     .from("profiles")
-    .select("role, onboarding_complete")
+    .select("role, onboarding_complete, avatar_url")
     .eq("id", user.id)
-    .returns<{ role: string; onboarding_complete: boolean }[]>()
     .single();
 
-  if (!profile || profile.role !== "seller") {
-    redirect("/");
-  }
+  if (!profile || profile.role !== "seller") redirect("/");
+
+  const { data: sellerProfile } = await supabase
+    .from("seller_profiles")
+    .select("onboarding_step, store_name, store_slug, slug_changed_at, bio, cover_photo_url, city, state, specialization_tags, kyc_status")
+    .eq("id", user.id)
+    .single();
 
   if (profile.onboarding_complete) {
     redirect("/dashboard");
   }
 
-  return (
-    <main className="min-h-screen bg-muted/30 py-20 px-6">
-      <div className="max-w-4xl mx-auto space-y-12">
-        <div className="text-center space-y-4">
-          <h1 className="text-4xl font-display font-bold tracking-tight">Become an Artisan</h1>
-          <p className="text-muted-foreground max-w-xl mx-auto">
-            Welcome to the Tinted family. Complete your business details below to start selling your handmade treasures to customers across India.
-          </p>
-        </div>
+  const currentStep = stepParam && [1, 2, 3].includes(stepParam) 
+    ? stepParam 
+    : (sellerProfile?.onboarding_step ?? 1);
 
-        <SellerOnboardingForm onSubmit={handleSellerOnboarding} />
-      </div>
-    </main>
+  const initialData = sellerProfile
+    ? {
+        ...sellerProfile,
+        profile_photo_url: profile.avatar_url,
+      }
+    : null;
+
+  return (
+    <div className="min-h-screen bg-gray-50 flex flex-col">
+      {/* Header */}
+      <header className="bg-white border-b border-gray-200 px-6 py-4">
+        <div className="max-w-5xl mx-auto flex justify-between items-center">
+          <span className="text-xl font-bold text-indigo-600">tinted.</span>
+          <div className="flex items-center gap-2">
+            {[1, 2, 3].map((s) => (
+              <div
+                key={s}
+                className={`w-8 h-1 rounded-full ${
+                  s <= currentStep ? "bg-indigo-600" : "bg-gray-200"
+                }`}
+              />
+            ))}
+          </div>
+        </div>
+      </header>
+
+      <main className="flex-1 py-12 px-4">
+        <div className="max-w-xl mx-auto">
+          <SellerWizard
+            currentStep={currentStep}
+            initialData={initialData}
+          />
+        </div>
+      </main>
+    </div>
   );
 }

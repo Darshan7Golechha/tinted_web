@@ -61,6 +61,25 @@ export class SupabaseAuthRepository implements AuthRepository {
     return AuthMapper.toDomain(profile);
   }
 
+  async signInWithOAuth(provider: 'google', redirectTo: string): Promise<string> {
+    const { data, error } = await this.supabase.auth.signInWithOAuth({
+      provider,
+      options: {
+        redirectTo,
+      },
+    });
+
+    if (error) {
+      throw new Error(error.message);
+    }
+
+    if (!data.url) {
+      throw new Error('Failed to retrieve OAuth URL.');
+    }
+
+    return data.url;
+  }
+
   async signIn(params: SignInParams): Promise<Session> {
     const { data, error } = await this.supabase.auth.signInWithPassword({
       email: params.email,

@@ -1,0 +1,639 @@
+Blob 0039dae3468c9c4dfc31129938025dd9551d718d
+Snippet: import { WishlistRepository } from "@/domain/wishlist/repositories/WishlistRepository"; import { ValidationError, NotFoundError } from "@/domain/shared/errors";  export interface DeleteWishlistInput {   wishlistId: string;   buyerId: string; }  export class DeleteWishlist {   constructor(private rea
+-------------------
+
+Blob 02ba81d9069a4215c397760807f9113787ba566e
+Snippet: import { NextResponse } from "next/server"; import { checkAdminAuth } from "../auth-helper";  export async function GET(request: Request) {   const auth = await checkAdminAuth(request);   if (auth.errorResponse) return auth.errorResponse;    const { supabase } = auth;   const { searchParams } = new 
+-------------------
+
+Blob 03dc6682048e98d7b0038c7ae03a00adc9e8f5cd
+Snippet: import { describe, it, expect, vi, beforeEach } from "vitest"; import { SendNotification } from "./SendNotification"; import { NotificationDispatchService } from "@/domain/notifications/services/NotificationDispatchService"; import { Notification } from "@/domain/notifications/entities/Notification"
+-------------------
+
+Blob 043674899b6088e06ffeae0453a84342ecf99b4c
+Snippet: import { NextResponse } from "next/server"; import { createServerSupabaseClient } from "@/infrastructure/supabase/server"; import { SupabaseAnalyticsRepository } from "@/infrastructure/analytics/supabase/supabase-analytics-repository"; import { GetDashboardAnalytics } from "@/application/analytics/u
+-------------------
+
+Blob 06a2930bd16e561c48c3bee23f3dc4c3140c69be
+Snippet: import { describe, it, expect, vi, beforeEach } from "vitest"; import { SubmitCustomRequest } from "./SubmitCustomRequest"; import { CustomRequestRepository } from "@/domain/orders/repositories/custom-request-repository"; import { ValidationError, ForbiddenError } from "@/domain/shared/errors";  des
+-------------------
+
+Blob 09010e990b759808cb6806da75711c075094f257
+Snippet: import { CustomRequest, BulkEnquiry } from "../entities/custom-request";  export interface CustomRequestRepository {   createCustomRequest(     buyerId: string,     request: {       title: string;       category: string;       description: string;       budgetMin: number | null;       budgetMax: num
+-------------------
+
+Blob 09d5153f0ed5e178150ad1a6773b1077599d6527
+Snippet: import { SupabaseClient } from "@supabase/supabase-js"; import { Database } from "../../supabase/database.types"; import { AnalyticsRepository } from "@/domain/analytics/repositories/analytics-repository"; import {   DashboardData,   RevenueAnalytics,   OrderAnalytics,   ProductPerformance,   Custom
+-------------------
+
+Blob 0b13b661cab20e29b26c8091cca7884c4639b449
+Snippet: import { NextRequest, NextResponse } from "next/server"; import { createServerSupabaseClient } from "@/infrastructure/supabase/server"; import { SupabaseWishlistRepository } from "@/infrastructure/wishlist/supabase-wishlist-repository"; import { DeleteWishlist } from "@/application/wishlist/use-case
+-------------------
+
+Blob 0b7be24f06832f0d7513a96944f26bb2a90b1691
+Snippet: export interface WishlistItem {   id: string;   wishlistId: string;   productId: string;   createdAt: Date;   product?: {     id: string;     name: string;     price: number;     images: string[];     sellerId: string;     isAvailable: boolean;   }; } 
+-------------------
+
+Blob 0be4dd093c69f9670cc305cba55cebf46deaf087
+Snippet: import { NotificationRepository } from "@/domain/notifications/repositories/NotificationRepository";  export interface MarkAllAsReadInput {   userId: string; }  export class MarkAllAsRead {   constructor(private readonly notificationRepository: NotificationRepository) {}    async execute(input: Mark
+-------------------
+
+Blob 0c4489b0c4778f15670c12948dfe693c515efb1c
+Snippet: "use client";  import { useState, useEffect, useRef } from "react"; import { Heart, Plus, Loader2, Check, FolderHeart, Lock, Globe } from "lucide-react"; import { createClient } from "@/infrastructure/supabase/client"; import { motion, AnimatePresence } from "framer-motion"; import { Wishlist } from
+-------------------
+
+Blob 0c91ce2ea11a5eddb1cc8451a8acf50b2a1994fb
+Snippet: "use client";  import { useState, useEffect } from "react"; import Link from "next/link"; import { useRouter } from "next/navigation"; import {   ArrowLeft,   Trash2,   ShoppingCart,   Loader2,   Inbox,   AlertCircle,   Check, } from "lucide-react"; import { Wishlist } from "@/domain/wishlist/entiti
+-------------------
+
+Blob 0cb6565da5ce17869b0b5aad6dfc0f61ee14aabb
+Snippet: import { NextRequest, NextResponse } from "next/server"; import { createServerSupabaseClient } from "@/infrastructure/supabase/server"; import { SupabaseNotificationRepository } from "@/infrastructure/notifications/supabase-notification-repository"; import { DeleteNotification } from "@/application/
+-------------------
+
+Blob 0ce9517264eb4b3b5821a07588012b5d3a947bbd
+Snippet: import { AnalyticsRepository } from "@/domain/analytics/repositories/analytics-repository";  export class GenerateAIInsight {   constructor(private readonly analyticsRepository: AnalyticsRepository) {}    async execute(sellerId: string): Promise<string> {     try {       // 1. Gather stats for the p
+-------------------
+
+Blob 0e4d9e8908e51de59032c02b4754e6be1fbd9dc2
+Snippet: import { NextResponse } from "next/server"; import { checkAdminAuth } from "../../auth-helper";  export async function GET(request: Request) {   const auth = await checkAdminAuth(request);   if (auth.errorResponse) return auth.errorResponse;    const { supabase } = auth;    try {     // 1. Fetch fla
+-------------------
+
+Blob 0fc2114229067e62700c66eb10c83ca1fb4398ae
+Snippet: export type LedgerEntryType =   | "payment_received"   | "platform_commission"   | "seller_earning"   | "refund_issued"   | "refund_deduction"   | "payout_disbursed"   | "payout_failed"   | "adjustment";  export interface LedgerEntry {   id: string;   entryType: LedgerEntryType;   orderId: string | 
+-------------------
+
+Blob 103d664a45bdc4dec0697317786ab9754eede8ae
+Snippet: import { WishlistRepository } from "@/domain/wishlist/repositories/WishlistRepository"; import { Wishlist } from "@/domain/wishlist/entities/Wishlist"; import { ValidationError } from "@/domain/shared/errors";  export interface CreateWishlistInput {   buyerId: string;   name: string; }  export class
+-------------------
+
+Blob 127f0649ef2a1a12f05dc836cef102e14a85f254
+Snippet: "use client";  import { useState, useEffect } from "react"; import Link from "next/link"; import {   Heart,   Plus,   Trash2,   Share2,   Lock,   Globe,   Copy,   ExternalLink,   Loader2,   Check,   FolderHeart, } from "lucide-react"; import { Wishlist } from "@/domain/wishlist/entities/Wishlist"; i
+-------------------
+
+Blob 1322a4f5ee88f37299adebd2689368ec296a751a
+Snippet: import { Product } from "@/domain/products/entities/product";  export class CorporateGateService {   /**    * Returns true if a product requires the buyer to have the corporate role to purchase    */   static requiresCorporateRole(product: Product): boolean {     return product.is_corporate === true
+-------------------
+
+Blob 1510ae6f4ba47753d01c5523ad80e5df9ac61d92
+Snippet: import { ReturnRequest, ReturnRequestStatus, ReturnReason } from "../entities/return-request";  export interface ReturnRepository {   createReturnRequest(request: {     orderId: string;     buyerId: string;     sellerId: string;     reason: ReturnReason;     images: string[];     description: string
+-------------------
+
+Blob 152175e91c002b0ee4aa32eca5172bcb2cf92ca0
+Snippet: import { NextRequest, NextResponse } from "next/server"; import { createServerSupabaseClient } from "@/infrastructure/supabase/server"; import { SupabaseNotificationRepository } from "@/infrastructure/notifications/supabase-notification-repository"; import { ClearAllNotifications } from "@/applicati
+-------------------
+
+Blob 1547cabc2867738eb4b57182d0564818be2ca218
+Snippet: import { SupabaseClient } from "@supabase/supabase-js"; import { DisputeRepository } from "@/application/returns/use-cases/RespondToReturn";  export class SupabaseDisputeRepository implements DisputeRepository {   constructor(private readonly supabase: SupabaseClient) {}    async createDispute(retur
+-------------------
+
+Blob 1607d702ec0cba3422a069e593edc1df11a44e24
+Snippet: import { PaymentRepository } from "@/domain/payments/repositories/PaymentRepository"; import { CheckoutSessionRepository } from "@/domain/cart/repositories/checkout-session-repository"; import { Payment } from "@/domain/payments/entities/Payment"; import { ValidationError, NotFoundError } from "@/do
+-------------------
+
+Blob 1c03f4b9656b6984cfdab2a9005b067b90070c88
+Snippet: export type NotificationType =   | "order_placed"   | "order_paid"   | "order_accepted"   | "order_declined"   | "order_shipped"   | "order_delivered"   | "review_received"   | "review_reply_received"   | "message_received"   | "custom_request_responded"   | "payout_processed"   | "payout_failed"   
+-------------------
+
+Blob 1c209277eb5d2d00896bb33a425958e6fe5b4b3f
+Snippet: "use client";  import React from "react"; import { PieChart, Pie, Cell, ResponsiveContainer, Legend, Tooltip } from "recharts"; import { TrendingDown, TrendingUp } from "lucide-react";  interface OrdersStatusDonutProps {   data: { status: string; count: number }[];   totalOrders: number;   cancelled
+-------------------
+
+Blob 1ce517aedb50c5b15b5ea28b489d4ff6575a48b7
+Snippet: import { describe, it, expect, vi, beforeEach } from "vitest"; import { HandlePaymentWebhook } from "./HandlePaymentWebhook"; import { PaymentRepository } from "@/domain/payments/repositories/PaymentRepository"; import { LedgerRepository } from "@/domain/payments/repositories/LedgerRepository"; impo
+-------------------
+
+Blob 1ce5d0d22f5173d0f57c5be7f93961932b83b282
+Snippet: -- ============================================================================= -- Migration: Seller Balances View -- Computes financial aggregates from ledger entries for manual payout tracking -- =============================================================================  CREATE OR REPLACE VIEW
+-------------------
+
+Blob 1d4a0909d8081f620ea7dba163cbd86b8d5b428a
+Snippet: import { NextResponse } from "next/server"; import { checkAdminAuth } from "../auth-helper";  export async function GET(request: Request) {   const auth = await checkAdminAuth(request);   if (auth.errorResponse) return auth.errorResponse;    const { supabase } = auth;   const todayStart = new Date()
+-------------------
+
+Blob 20c627f4289dcda2b035129ce0cf53738ede0e00
+Snippet: import { NextRequest, NextResponse } from "next/server"; import { createServerSupabaseClient } from "@/infrastructure/supabase/server"; import { SupabaseWishlistRepository } from "@/infrastructure/wishlist/supabase-wishlist-repository"; import { SupabaseProductRepository } from "@/infrastructure/pro
+-------------------
+
+Blob 21bea37094b353c30f6bec249f6aa8d2326cbe73
+Snippet: import { describe, it, expect, vi, beforeEach } from "vitest"; import { ClearAllNotifications } from "./ClearAllNotifications"; import { NotificationRepository } from "@/domain/notifications/repositories/NotificationRepository";  describe("ClearAllNotifications UseCase", () => {   let useCase: Clear
+-------------------
+
+Blob 2245863de9f1f4a3348d760ea74f82cf615271bc
+Snippet: -- Alter products table to add corporate gifting fields ALTER TABLE public.products   ADD COLUMN IF NOT EXISTS is_corporate BOOLEAN NOT NULL DEFAULT false,   ADD COLUMN IF NOT EXISTS corporate_category TEXT NULL CHECK (corporate_category IN ('Employee Welcome Kits', 'Eco Friendly Gifts', 'Client Gif
+-------------------
+
+Blob 2644681fb66e34b01a29d35dbb34b04d7cb355a1
+Snippet: import { describe, it, expect, vi, beforeEach } from "vitest"; import { CreatePaymentOrder } from "./CreatePaymentOrder"; import { PaymentRepository } from "@/domain/payments/repositories/PaymentRepository"; import { CheckoutSessionRepository } from "@/domain/cart/repositories/checkout-session-repos
+-------------------
+
+Blob 2873578713987dcea70baa764209ed693a33c145
+Snippet: export type PaymentStatus =   | "created"   | "authorized"   | "captured"   | "failed"   | "expired"   | "refunded"   | "partially_refunded";  export interface Payment {   id: string;   orderId: string | null;   checkoutSessionId: string;   buyerId: string;   razorpayOrderId: string;   razorpayPayme
+-------------------
+
+Blob 2a11abf8c17770b3a8b1367b700a0fabf511af90
+Snippet: export interface RevenueByProduct {   productId: string;   title: string;   revenue: number; }  export interface RevenueByCategory {   category: string;   revenue: number; }  export interface RevenueByPriceRange {   range: string;   count: number;   revenue: number; }  export interface RevenueAnalyt
+-------------------
+
+Blob 2bcb65fe018534bb946ed4330e9b74c13c00fea0
+Snippet: "use client";  import { useState } from "react"; import Link from "next/link"; import {   ShoppingCart,   Loader2,   Inbox,   AlertCircle,   Check,   Heart,   Gift, } from "lucide-react"; import { Wishlist } from "@/domain/wishlist/entities/Wishlist"; import { WishlistItem } from "@/domain/wishlist/
+-------------------
+
+Blob 2dc880916f03d2508ad6b8e5b3214d45efb6820f
+Snippet: "use client";  import { useState, useRef } from "react"; import { Star, UploadCloud, Loader2, X, AlertTriangle, Check } from "lucide-react"; import { Button } from "@/presentation/components/ui/button";  interface SellerReviewModalProps {   sellerId: string;   sellerName: string;   orderId: string; 
+-------------------
+
+Blob 2fa20a023055ae110ea32000630dd3b6e630ee1a
+Snippet: import { NextRequest, NextResponse } from "next/server"; import { createServerSupabaseClient } from "@/infrastructure/supabase/server"; import { SupabaseWishlistRepository } from "@/infrastructure/wishlist/supabase-wishlist-repository"; import { GetSharedGiftList } from "@/application/wishlist/use-c
+-------------------
+
+Blob 308c45ef61ccbdc2142859d275adc9fadd42d37c
+Snippet: import { NextResponse } from "next/server"; import { checkAdminAuth } from "../../../auth-helper";  export async function PATCH(   request: Request,   { params }: { params: Promise<{ id: string }> } ) {   const auth = await checkAdminAuth(request);   if (auth.errorResponse) return auth.errorResponse
+-------------------
+
+Blob 30fcb36020c2de3969be98c836118605b2c23122
+Snippet: import { NextResponse } from "next/server"; import { createServerSupabaseClient } from "@/infrastructure/supabase/server"; import { SupabaseCustomRequestRepository } from "@/infrastructure/orders/supabase-custom-request-repository"; import { SubmitCustomRequest } from "@/application/orders/use-cases
+-------------------
+
+Blob 31d7921032a6810d51d21f3b78fa2adb8f24383d
+Snippet: export interface Wishlist {   id: string;   buyerId: string;   name: string;   isPublic: boolean;   shareToken: string | null;   createdAt: Date; } 
+-------------------
+
+Blob 32de8f9f783d5ec6ab8e77a30196debad21104a2
+Snippet: export interface RevenueByProduct {   productId: string;   title: string;   revenue: number; }  export interface RevenueByCategory {   category: string;   revenue: number; }  export interface RevenueByPriceRange {   range: string;   count: number;   revenue: number; }  export interface RevenueAnalyt
+-------------------
+
+Blob 34d7806572780c5419f6a752db6b23a8f004f505
+Snippet: import { describe, it, expect, vi, beforeEach } from "vitest"; import { CreateWishlist } from "./CreateWishlist"; import { WishlistRepository } from "@/domain/wishlist/repositories/WishlistRepository"; import { ValidationError } from "@/domain/shared/errors"; import { Wishlist } from "@/domain/wishl
+-------------------
+
+Blob 351563dc91bfc85c8e9be744ddb81d8d9b787699
+Snippet: import { SupabaseClient } from "@supabase/supabase-js"; import { ReturnRequest, ReturnRequestStatus } from "@/domain/returns/entities/return-request"; import { ReturnRepository } from "@/domain/returns/repositories/return-repository";  export class SupabaseReturnRepository implements ReturnRepositor
+-------------------
+
+Blob 363fc368e5e33d52f4833bee2019b2ca0653eb55
+Snippet: import { createServerSupabaseClient } from "@/infrastructure/supabase/server"; import { SupabaseOrderRepository } from "@/infrastructure/orders/supabase-order-repository"; import { redirect } from "next/navigation"; import SellerOrdersClient from "./SellerOrdersClient";  export const metadata = {   
+-------------------
+
+Blob 366eed93095900a9be79a2db167f06fd6a06e943
+Snippet: import { redirect } from "next/navigation"; import { createServerSupabaseClient } from "@/infrastructure/supabase/server"; import WishlistClient from "./WishlistClient";  export const metadata = {   title: "My Wishlists | Tinted",   description: "Create and manage your wishlists and gift lists on Ti
+-------------------
+
+Blob 37d17c65e2b94608d4451dedd3433409d6b93856
+Snippet: import { Notification } from "../entities/Notification";  export interface GetNotificationsOptions {   cursor?: string;   limit?: number;   isRead?: boolean;   type?: string; }  export interface PaginatedNotifications {   notifications: Notification[];   nextCursor: string | null;   hasMore: boolean
+-------------------
+
+Blob 37de2432a31b394374628d13f3dc35368d4b6caf
+Snippet: import Link from "next/link"; import { redirect } from "next/navigation"; import { createServerSupabaseClient } from "@/infrastructure/supabase/server"; import { SupabaseOrderRepository } from "@/infrastructure/orders/supabase-order-repository"; import { Button } from "@/presentation/components/ui/b
+-------------------
+
+Blob 38073e7958062ad801d3ed4a489464137a79f34f
+Snippet: import { InvoiceService, InvoiceData } from "@/infrastructure/invoice/invoice-service"; import { createClient } from "@/infrastructure/supabase/client";  export class GenerateGSTInvoice {   private invoiceService = new InvoiceService();   private supabase = createClient();    async execute(orderId: 
+-------------------
+
+Blob 38f27dfec0a6b0c79f339de44f28a707fe9f227d
+Snippet: import { NotificationType } from "../value-objects/NotificationType";  export interface Notification {   id: string;   userId: string;   type: NotificationType;   title: string;   body: string;   link: string | null;   isRead: boolean;   metadata: Record<string, any> | null;   createdAt: Date; } 
+-------------------
+
+Blob 3aaa5cfc1052fee15c348ae0e07502b80e780046
+Snippet: -- ============================================================================= -- Migration: Add Payout Types to Ledger Constraint -- Allows logging payout transactions directly in the general ledger -- =============================================================================  ALTER TABLE publ
+-------------------
+
+Blob 3b320d2c352eb631c30a47608ec1e0960bb8c31d
+Snippet: import { LedgerEntry } from "../entities/LedgerEntry";  export interface LedgerRepository {   /**    * Append an immutable ledger entry.    * Automatically computes running_balance_paise from the seller's last entry.    */   append(     entry: Omit<LedgerEntry, "id" | "createdAt" | "runningBalancePa
+-------------------
+
+Blob 3d82522c5b4d3636f680c99d57c7e6b16f6f9e36
+Snippet: import { z } from "zod";  export interface CustomRequest {   id: string;   buyerId: string;   title: string;   category: string;   description: string;   budgetMin: number | null;   budgetMax: number | null;   deadline: Date | null;   referenceImages: string[];   expiresAt: Date;   responseCount: nu
+-------------------
+
+Blob 3de2110203b50b014181a170ca39954b238ba8fe
+Snippet: -- ============================================================================= -- Migration: Payments & Ledger Schema -- Domain 11: Payments Integration (No Payouts) -- =============================================================================  -- ───────────────────────────────────────────────
+-------------------
+
+Blob 4389d1f3cbb6534128891c2f5a6df872e7c4b29a
+Snippet: import { SupabaseClient } from "@supabase/supabase-js"; import { Database } from "../supabase/database.types"; import { WishlistRepository } from "@/domain/wishlist/repositories/WishlistRepository"; import { Wishlist } from "@/domain/wishlist/entities/Wishlist"; import { WishlistItem } from "@/domai
+-------------------
+
+Blob 43c554ac2d951280912ba9c10110fd4e29a1d6a0
+Snippet: "use client";  import React from "react"; import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip } from "recharts";  interface RevenueLineChartProps {   data: { date: string; revenue: number }[]; }  export function RevenueLineChart({ data }: RevenueLineChartProps) {   co
+-------------------
+
+Blob 44f369a28bc58a757abf1c7c21c38d4a10f1a524
+Snippet: "use client";  import { useState, useTransition } from "react"; import { useRouter } from "next/navigation"; import {    IndianRupee,    Search,    Copy,    Check,    Calendar,    User,    Building,   CheckCircle,   AlertCircle,   History,   ArrowUpRight,   ExternalLink,   Loader2 } from "lucide-rea
+-------------------
+
+Blob 4505403bb2a93f50686a398c421c826b6fa375cf
+Snippet: import { OrderRepository } from "@/domain/orders/repositories/order-repository"; import { ReturnRepository } from "@/domain/returns/repositories/return-repository"; import { ReturnRequest, ReturnReason } from "@/domain/returns/entities/return-request"; import { ValidationError, ForbiddenError, NotFo
+-------------------
+
+Blob 46f56975e4ccf2289460305b8206a20ddf065396
+Snippet: import { createServerSupabaseClient } from "@/infrastructure/supabase/server"; import { redirect } from "next/navigation"; import Link from "next/link"; import {    LayoutDashboard,    Users,    FileCheck,    ShieldAlert,    ShieldCheck,    History,    ArrowLeft,   Settings,   Banknote } from "lucid
+-------------------
+
+Blob 4b16bf002e78cd9ea345c1e23e0d28c523aef33a
+Snippet: import { redirect } from "next/navigation"; import { createServerSupabaseClient } from "@/infrastructure/supabase/server"; import WishlistDetailClient from "./WishlistDetailClient";  export const metadata = {   title: "Wishlist Details | Tinted",   description: "View and manage items in your wishlis
+-------------------
+
+Blob 4b825dc642cb6eb9a060e54bf8d69288fbee4904
+Snippet: 4b825dc642cb6eb9a060e54bf8d69288fbee4904 
+-------------------
+
+Blob 51f2a2e8e2ebae5fb42ca0864c24a946b3932ea2
+Snippet: import { NextResponse } from "next/server"; import { checkAdminAuth } from "../../../../auth-helper";  export async function PATCH(   request: Request,   { params }: { params: Promise<{ id: string }> } ) {   const auth = await checkAdminAuth(request);   if (auth.errorResponse) return auth.errorRespo
+-------------------
+
+Blob 53af928d1d033d2bf7369c3af28498d8900ebf7f
+Snippet: import { NotificationRepository } from "../repositories/NotificationRepository"; import { ResendEmailService } from "@/infrastructure/notifications/email/ResendEmailService"; import { NotificationType } from "../value-objects/NotificationType"; import { Notification } from "../entities/Notification"
+-------------------
+
+Blob 5542b8f6e0bd87715d392e172b36b0b24e6659c9
+Snippet: -- ============================================================ -- Domain 19: Seller Analytics Dashboard — Database Schema -- ============================================================  -- 1. Create product_views table CREATE TABLE IF NOT EXISTS public.product_views (     id UUID NOT NULL DEFAULT 
+-------------------
+
+Blob 560ea220909d8b5b5bac8039072bb29df003a9c8
+Snippet: "use client";  import * as React from "react"; import {    TrendingUp,    ShoppingBag,    Star,    DollarSign,    Loader2,    Download,    Award,   Percent,   AlertCircle,   AlertTriangle,   ArrowRight,   TrendingDown,   BookOpen } from "lucide-react"; import { Button } from "@/presentation/componen
+-------------------
+
+Blob 565ac5dbeef7d2c130208a8eede3aa732f7d85d9
+Snippet: import { Resend } from "resend";  export class ResendEmailService {   private resend: Resend | null = null;    constructor() {     const apiKey = process.env.RESEND_API_KEY;     if (apiKey) {       this.resend = new Resend(apiKey);     } else {       console.warn(         "[ResendEmailService] RESEN
+-------------------
+
+Blob 58965b0bc91f41b26619d1fc8dc071b120676f8c
+Snippet: import { NotificationDispatchService } from "@/domain/notifications/services/NotificationDispatchService"; import { NotificationType } from "@/domain/notifications/value-objects/NotificationType"; import { Notification } from "@/domain/notifications/entities/Notification";  export interface SendNoti
+-------------------
+
+Blob 599fcdabe5e3c09cbdf6e17b4475bedbbb3843d6
+Snippet: "use client";  import { useEffect, useState } from "react"; import {    History,    Search,    Loader2,    AlertTriangle  } from "lucide-react"; import { Button } from "@/presentation/components/ui/button";  interface AuditLog {   id: string;   action: string;   target_type: string;   target_id: str
+-------------------
+
+Blob 5bcc6ae53645b21da9b946b3f5f97874be926120
+Snippet: import { redirect } from "next/navigation"; import { createServerSupabaseClient } from "@/infrastructure/supabase/server"; import NotificationsClient from "./NotificationsClient";  export const metadata = {   title: "Notifications | Tinted",   description: "Manage and view your notifications on Tint
+-------------------
+
+Blob 5c33bc113890da991da71669d01f555e0ab5eaf1
+Snippet: import { NextRequest, NextResponse } from "next/server"; import { createServerSupabaseClient } from "@/infrastructure/supabase/server"; import { SupabaseNotificationRepository } from "@/infrastructure/notifications/supabase-notification-repository"; import { MarkAsRead } from "@/application/notifica
+-------------------
+
+Blob 5fa346b9c622a9faa105ff5bf25565fdda4b54a4
+Snippet: import { NextResponse } from "next/server"; import { checkAdminAuth } from "../auth-helper";  export async function GET(request: Request) {   const auth = await checkAdminAuth(request);   if (auth.errorResponse) return auth.errorResponse;    const { supabase } = auth;    try {     // 1. Fetch pendin
+-------------------
+
+Blob 60bb9530daff83736062bd5c1e461c8bf8eb0e06
+Snippet: import Link from "next/link"; import { ArrowRight, ShoppingBag, Sparkles, Heart, Shield, Package } from "lucide-react"; import { Button } from "@/presentation/components/ui/button"; import { createServerSupabaseClient } from "@/infrastructure/supabase/server"; import { SupabaseProductRepository } fr
+-------------------
+
+Blob 6178582debebf6b7e9bbcfcae1ff22239a2e8ab2
+Snippet: import { describe, it, expect, vi, beforeEach } from "vitest"; import { MarkAsRead } from "./MarkAsRead"; import { NotificationRepository } from "@/domain/notifications/repositories/NotificationRepository";  describe("MarkAsRead UseCase", () => {   let useCase: MarkAsRead;   let mockRepo: Notificati
+-------------------
+
+Blob 629518c468389b197e3acec98b791e7d3fc287ef
+Snippet: import { NextResponse } from "next/server"; import { createServerSupabaseClient } from "@/infrastructure/supabase/server"; import { SupabaseAnalyticsRepository } from "@/infrastructure/analytics/supabase/supabase-analytics-repository"; import { GetDashboardAnalytics } from "@/application/analytics/u
+-------------------
+
+Blob 661e321b91aedf0e899173e059d0b7ce6dcd5ced
+Snippet: import { createServerSupabaseClient } from "@/infrastructure/supabase/server"; import { SupabaseProductRepository } from "@/infrastructure/products/supabase-product-repository"; import CorporatePageClient from "./CorporatePageClient";  interface PageProps {   searchParams: Promise<{ [key: string]: s
+-------------------
+
+Blob 677b286fe4fd1fcf32c4b744c737c2badfb9bf7c
+Snippet: -- ============================================================ -- Domain 15: Notifications — Database Schema -- ============================================================  -- 1. Create notifications table CREATE TABLE public.notifications (     id UUID NOT NULL DEFAULT gen_random_uuid() PRIMARY K
+-------------------
+
+Blob 6817c666b2b951421e29034ccca11f82877a3d70
+Snippet: import { WishlistRepository } from "@/domain/wishlist/repositories/WishlistRepository"; import { Wishlist } from "@/domain/wishlist/entities/Wishlist"; import { WishlistItem } from "@/domain/wishlist/entities/WishlistItem"; import { NotFoundError } from "@/domain/shared/errors";  export interface Ge
+-------------------
+
+Blob 6a1f186e32afb9ff4f9c3b8a155836a34cd49c85
+Snippet: import { Navbar } from "@/presentation/components/layout/navbar"; import Link from "next/link";  export default function CorporateLayout({   children, }: {   children: React.ReactNode; }) {   return (     <div className="flex flex-col min-h-screen bg-stone-50/50">       <Navbar />       <main classN
+-------------------
+
+Blob 6f4f3779cf1fb7fb149cb4dd5f507e90173f10d0
+Snippet: import { describe, it, expect, vi, beforeEach } from "vitest"; import { GenerateAIInsight } from "./GenerateAIInsight"; import { AnalyticsRepository } from "@/domain/analytics/repositories/analytics-repository"; import { DashboardData } from "@/domain/analytics/entities/analytics";  describe("Genera
+-------------------
+
+Blob 6fb7edc1a2838c4ebbdea3fc52749edc9047f234
+Snippet: import { NextResponse } from "next/server"; import { checkAdminAuth } from "../../../../auth-helper";  export async function PATCH(   request: Request,   { params }: { params: Promise<{ id: string }> } ) {   const auth = await checkAdminAuth(request);   if (auth.errorResponse) return auth.errorRespo
+-------------------
+
+Blob 73083f2b5485a956d3265c95d590f26263f69fce
+Snippet: export type ReturnRequestStatus = "pending" | "accepted" | "disputed" | "resolved" | "rejected"; export type ReturnReason = "damaged" | "wrong_item";  export class ReturnRequest {   constructor(     public readonly id: string,     public readonly orderId: string,     public readonly buyerId: string,
+-------------------
+
+Blob 796e29a08e87ecabec309914ed453c7d08b577b8
+Snippet: import { WishlistRepository } from "@/domain/wishlist/repositories/WishlistRepository"; import { WishlistItem } from "@/domain/wishlist/entities/WishlistItem"; import { ValidationError, NotFoundError, ConflictError } from "@/domain/shared/errors";  export interface AddToWishlistInput {   wishlistId:
+-------------------
+
+Blob 7be0fa5fc04216fb2c96f32ee0dc04be2b22b9e6
+Snippet: "use client";  import { useEffect, useState } from "react"; import {    ShieldCheck,    UserPlus,    Trash2,    Loader2,    AlertTriangle,    Copy,    Check  } from "lucide-react"; import { Button } from "@/presentation/components/ui/button"; import { createAdminInvite } from "../invite/actions";  i
+-------------------
+
+Blob 7c58d90e725dc760a2c8b621b1535951dc98189a
+Snippet: "use client";  import { useState, useEffect, useRef } from "react"; import Link from "next/link"; import { useRouter } from "next/navigation"; import {   Bell,   Package,   CreditCard,   CheckCircle,   XCircle,   Truck,   Star,   MessageSquare,   MessageCircle,   ShieldCheck,   ShieldAlert,   Dollar
+-------------------
+
+Blob 7d93434e940edbbc1a6ebae7006aa27c71e7091d
+Snippet: import { NextResponse } from "next/server"; import { createServerSupabaseClient } from "@/infrastructure/supabase/server"; import { SupabaseLedgerRepository } from "@/infrastructure/payments/supabase-ledger-repository"; import { createClient } from "@supabase/supabase-js";  export async function POS
+-------------------
+
+Blob 80f56cbcf04cf83ff92e17d98e04b01c778504fe
+Snippet: "use client";  import { useState, useEffect, useRef } from "react"; import Link from "next/link"; import { useRouter } from "next/navigation"; import {   Bell,   Package,   CreditCard,   CheckCircle,   XCircle,   Truck,   Star,   MessageSquare,   MessageCircle,   ShieldCheck,   ShieldAlert,   Dollar
+-------------------
+
+Blob 828dca902ca0826398bd4e76689e785b0cb9f18a
+Snippet: import { NextResponse } from "next/server"; import { createServerSupabaseClient } from "@/infrastructure/supabase/server"; import { SupabaseAnalyticsRepository } from "@/infrastructure/analytics/supabase/supabase-analytics-repository"; import { GetDashboardAnalytics } from "@/application/analytics/u
+-------------------
+
+Blob 849ca8668813f9fa249c8cfa101ce693209d97a8
+Snippet: -- Create wishlists table CREATE TABLE public.wishlists (     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),     buyer_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,     name TEXT NOT NULL,     is_public BOOLEAN NOT NULL DEFAULT false,     share_token UUID UNIQUE NULL,     create
+-------------------
+
+Blob 858b58bbe5cb401eaee0007267ce455471a34ea6
+Snippet: import { NextRequest, NextResponse } from "next/server"; import { createServerSupabaseClient } from "@/infrastructure/supabase/server"; import { SupabaseNotificationRepository } from "@/infrastructure/notifications/supabase-notification-repository"; import { MarkAllAsRead } from "@/application/notif
+-------------------
+
+Blob 86b46b1b77f974e61d1cbfb10d902ac51885a6f5
+Snippet: import { NextResponse } from "next/server"; import { checkAdminAuth } from "../../../auth-helper";  export async function PATCH(   request: Request,   { params }: { params: Promise<{ id: string }> } ) {   const auth = await checkAdminAuth(request);   if (auth.errorResponse) return auth.errorResponse
+-------------------
+
+Blob 8cf778cdad11d6d4ac0d52e6bb171295acff0431
+Snippet: import { describe, it, expect, vi, beforeEach } from "vitest"; import { MoveToCart } from "./MoveToCart"; import { WishlistRepository } from "@/domain/wishlist/repositories/WishlistRepository"; import { ProductRepository } from "@/domain/products/repositories/product-repository"; import { CartReposi
+-------------------
+
+Blob 8d438a5cb016d43e76814414e51854f942454629
+Snippet: import { describe, it, expect, vi, beforeEach } from "vitest"; import { GetDashboardAnalytics } from "./GetDashboardAnalytics"; import { AnalyticsRepository } from "@/domain/analytics/repositories/analytics-repository"; import { DashboardData } from "@/domain/analytics/entities/analytics";  // Mock 
+-------------------
+
+Blob 9002ca2fd64b58953488bfdd999893d4f44e015d
+Snippet: import { describe, it, expect, vi, beforeEach } from "vitest"; import { GenerateGSTInvoice } from "./GenerateGSTInvoice"; import { GetInvoiceDownloadUrl } from "./GetInvoiceDownloadUrl";  // Mock DB State const mockDb = {   order: null as any,   orderItems: null as any,   corporateProfile: null as a
+-------------------
+
+Blob 9099a828f30b64bf51d5e96faf944a8b2925525e
+Snippet: "use client";  import { useEffect, useState } from "react"; import {    FileCheck,    FileText,    Loader2,    AlertTriangle,    X,    Check,    Ban  } from "lucide-react"; import { Button } from "@/presentation/components/ui/button";  interface Document {   id: string;   document_type: "id_proof" |
+-------------------
+
+Blob 910d59eeffa29de89f8753bca17f5651804b4470
+Snippet: import { NextResponse } from "next/server"; import { checkAdminAuth } from "../auth-helper";  export async function GET(request: Request) {   const auth = await checkAdminAuth(request);   if (auth.errorResponse) return auth.errorResponse;    const { supabase } = auth;   const { searchParams } = new 
+-------------------
+
+Blob 9278d1b6e09c0090816180dddcc578eb6bb5d67c
+Snippet: "use client";  import { useEffect, useState } from "react"; import {    ShieldAlert,    Check,    Trash2,    Loader2,    AlertTriangle,    Star  } from "lucide-react"; import { Button } from "@/presentation/components/ui/button";  interface FlaggedReview {   id: string;   type: "product" | "vendor";
+-------------------
+
+Blob 935e06e769125ed34d55308c593d63b0edd51d61
+Snippet: import { NextResponse } from "next/server"; import { createServerSupabaseClient } from "@/infrastructure/supabase/server"; import { SupabaseProductRepository } from "@/infrastructure/products/supabase-product-repository";  export async function GET(request: Request) {   try {     const { searchParam
+-------------------
+
+Blob 939a1acece12867f432992060318bf0b4c724202
+Snippet: import { WishlistRepository } from "@/domain/wishlist/repositories/WishlistRepository"; import { Wishlist } from "@/domain/wishlist/entities/Wishlist";  export interface GetWishlistsInput {   buyerId: string; }  export class GetWishlists {   constructor(private readonly wishlistRepository: WishlistR
+-------------------
+
+Blob 93e47d98cb74c2fe4b4ebfac70b782391549fcbf
+Snippet: import { NextResponse } from "next/server"; import { checkAdminAuth } from "../../../auth-helper";  export async function PATCH(   request: Request,   { params }: { params: Promise<{ id: string }> } ) {   const auth = await checkAdminAuth(request);   if (auth.errorResponse) return auth.errorResponse
+-------------------
+
+Blob 949927497d14341fdb06608e4df20cf04b98ffd3
+Snippet: import { Payment } from "../entities/Payment";  export interface PaymentRepository {   /** Insert a new payment record with status 'created'. */   createPaymentRecord(params: {     checkoutSessionId: string;     buyerId: string;     razorpayOrderId: string;     amountPaise: number;     currency: str
+-------------------
+
+Blob 9508d48c106a92f719c9a4876c2535568275c405
+Snippet: import { describe, it, expect, vi, beforeEach } from "vitest"; import { ToggleWishlistPrivacy } from "./ToggleWishlistPrivacy"; import { WishlistRepository } from "@/domain/wishlist/repositories/WishlistRepository"; import { NotFoundError } from "@/domain/shared/errors"; import { Wishlist } from "@/
+-------------------
+
+Blob 959de272eca9b8ddfa5ac55bc83431492c29500d
+Snippet: import { NotificationRepository } from "@/domain/notifications/repositories/NotificationRepository";  export interface DeleteNotificationInput {   id: string;   userId: string; }  export class DeleteNotification {   constructor(private readonly notificationRepository: NotificationRepository) {}    a
+-------------------
+
+Blob 974e6e6105e9979eeaf020728d61d508dd91224a
+Snippet: import { NextResponse } from "next/server"; import { createAdminSupabaseClient } from "@/infrastructure/supabase/server"; import { SupabaseAnalyticsRepository } from "@/infrastructure/analytics/supabase/supabase-analytics-repository"; import { GenerateAIInsight } from "@/application/analytics/use-ca
+-------------------
+
+Blob 985358571a2d48b54db607b607eaad274f2fc71e
+Snippet: import { describe, it, expect, vi, beforeEach } from "vitest"; import { AddToWishlist } from "./AddToWishlist"; import { WishlistRepository } from "@/domain/wishlist/repositories/WishlistRepository"; import { ValidationError, ConflictError, NotFoundError } from "@/domain/shared/errors"; import { Wis
+-------------------
+
+Blob 99001474f78cf8f0ab09fbb49405b1161186109d
+Snippet: import { NextResponse } from "next/server"; import { createServerSupabaseClient } from "@/infrastructure/supabase/server";  export async function checkAdminAuth(request: Request) {   const supabase = await createServerSupabaseClient();   const { data: { user }, error: authError } = await supabase.au
+-------------------
+
+Blob 99d5a3de2708f9dc80774dea113cc290eeaea00b
+Snippet: import { NextResponse } from "next/server"; import { checkAdminAuth } from "../../../auth-helper";  export async function PATCH(   request: Request,   { params }: { params: Promise<{ id: string }> } ) {   const auth = await checkAdminAuth(request);   if (auth.errorResponse) return auth.errorResponse
+-------------------
+
+Blob 9a92b4a475e2f8c7e248464abb2526d893054971
+Snippet: -- ============================================================================= -- Migration: Fix Payments RLS -- Add policy to allow authenticated buyers to insert their own payment records -- =============================================================================  CREATE POLICY "Buyers can 
+-------------------
+
+Blob 9b58dc325462afe546d7e9c5ed7d81d7f6e315d4
+Snippet: import { describe, it, expect, vi, beforeEach } from "vitest"; import { GenerateAIInsight } from "./GenerateAIInsight"; import { AnalyticsRepository } from "@/domain/analytics/repositories/analytics-repository"; import { DashboardData } from "@/domain/analytics/entities/analytics";  describe("Genera
+-------------------
+
+Blob 9c0472c6d7bd4378e29250e629c8ed4abc7df982
+Snippet: import { WishlistRepository } from "@/domain/wishlist/repositories/WishlistRepository"; import { NotFoundError } from "@/domain/shared/errors";  export interface RemoveFromWishlistInput {   wishlistId: string;   productId: string;   buyerId: string; }  export class RemoveFromWishlist {   constructor
+-------------------
+
+Blob 9d0e9bd7db5f5f3ceb68855bc6719df2e3ea27d9
+Snippet: import { PDFDocument, rgb, StandardFonts } from "pdf-lib"; import { createClient } from "@/infrastructure/supabase/client";  export interface InvoiceData {   orderId: string;   orderNumber: string;   createdAt: string;   buyer: {     companyName: string;     contactPerson: string;     gstin: string;
+-------------------
+
+Blob 9dae82f155566a35458d14fa1ccd82ce2e1d1f73
+Snippet: import { NextResponse } from "next/server"; import { createAdminSupabaseClient } from "@/infrastructure/supabase/server";  export async function POST(request: Request) {   const requestId = request.headers.get("X-Request-ID") || crypto.randomUUID();    // Security Check: CRON_SECRET verification   c
+-------------------
+
+Blob 9e6ddda8d6f24194fc7b20c2701f6102125cf698
+Snippet: "use client";  import { useEffect, useState } from "react"; import { Star, MessageSquare, Loader2, ArrowRight } from "lucide-react";  interface Review {   id: string;   rating: number;   comment: string;   images: string[];   createdAt: string;   buyerName?: string;   buyerAvatarUrl?: string | null;
+-------------------
+
+Blob a10985d26680f97d859f11c7be96fdaedf886e56
+Snippet: "use client";  import { useState } from "react"; import { X, Loader2, Building2, MapPin } from "lucide-react"; import { Button } from "@/presentation/components/ui/button"; import { Input } from "@/presentation/components/ui/input"; import { Label } from "@/presentation/components/ui/label";  interf
+-------------------
+
+Blob a3f8faea692062f91420cb8290e61b6ba261fe84
+Snippet: import { createServerSupabaseClient } from "@/infrastructure/supabase/server"; import { kycDecrypt } from "@/lib/crypto"; import PayoutsClient from "./PayoutsClient";  export const metadata = {   title: "Payout Operations — Tinted Admin",   description: "Manage manual seller disbursements and genera
+-------------------
+
+Blob a3fd47a9678bd870c9f270d9815900fd9d0cd272
+Snippet: import { SupabaseClient } from "@supabase/supabase-js"; import { LedgerRepository } from "@/domain/payments/repositories/LedgerRepository"; import { LedgerEntry, LedgerEntryType } from "@/domain/payments/entities/LedgerEntry";  export class SupabaseLedgerRepository implements LedgerRepository {   co
+-------------------
+
+Blob a3fdd6dd1baa7571c177b9b36016e001cad4b93e
+Snippet: import { describe, it, expect, vi, beforeEach } from "vitest"; import { SubmitReturnRequest, SubmitReturnRequestInput } from "./SubmitReturnRequest"; import { ReturnRepository } from "@/domain/returns/repositories/return-repository"; import { OrderRepository } from "@/domain/orders/repositories/orde
+-------------------
+
+Blob a5180a184aff27e2c57e020584e5f07465e1f665
+Snippet: import { NextResponse } from "next/server"; import { createServerSupabaseClient } from "@/infrastructure/supabase/server"; import { GetInvoiceDownloadUrl } from "@/application/corporate/use-cases/GetInvoiceDownloadUrl";  export async function GET(   request: Request,   { params }: { params: Promise<
+-------------------
+
+Blob aa0bc80965c83894b95d82a9030fe5d72e26d6b1
+Snippet: import Razorpay from "razorpay"; import crypto from "crypto";  /**  * Razorpay SDK client — thin wrapper.  * Uses server-only environment variables. NEVER expose key_secret to the client.  */  let razorpayInstance: Razorpay | null = null;  function getRazorpay(): Razorpay {   if (!razorpayInstance) 
+-------------------
+
+Blob ad4725eac44bf1b8681f3e7736c60464482053da
+Snippet: import { NextResponse } from "next/server"; import { createServerSupabaseClient } from "@/infrastructure/supabase/server"; import { UpgradeToCorporate } from "@/application/corporate/use-cases/UpgradeToCorporate"; import { checkRateLimit } from "@/infrastructure/chat/rate-limit";  export async funct
+-------------------
+
+Blob af08adb9d02dcb6666858ad842415832a6f1a36f
+Snippet: -- Private invoices bucket. Signed URLs only — no public access. INSERT INTO storage.buckets (id, name, public) VALUES ('invoices', 'invoices', false) ON CONFLICT (id) DO NOTHING;  -- Order participants (buyer, seller) and admins can read/download invoices CREATE POLICY "Order participants and admin
+-------------------
+
+Blob b2335d6356874450db4631e18596e46f9ee1cb31
+Snippet: "use client";  import { useEffect, useState } from "react"; import {    Search,    UserX,    UserCheck,    Loader2,    AlertTriangle  } from "lucide-react"; import { Button } from "@/presentation/components/ui/button";  interface User {   id: string;   email: string;   full_name: string;   role: "bu
+-------------------
+
+Blob b3771c4f59ae0fae002df2ce26aed7ea17dbefab
+Snippet: "use client";  import { useState, useTransition, useEffect } from "react"; import { useRouter } from "next/navigation"; import {   Package,   MapPin,   Clock,   Gift,   Truck,   AlertTriangle,   Loader2,   Calendar,   DollarSign,   Tag,   CheckCircle, } from "lucide-react"; import { Button } from "@
+-------------------
+
+Blob b6516b69438df5f2a796ada05757f6db35ed48e3
+Snippet: import { NextResponse } from "next/server"; import { createServerSupabaseClient } from "@/infrastructure/supabase/server"; import { SupabaseReturnRepository } from "@/infrastructure/returns/supabase-return-repository"; import { SupabaseOrderRepository } from "@/infrastructure/orders/supabase-order-r
+-------------------
+
+Blob baf47d12a83df33f3e425b8eaafa3a8a5c1e594b
+Snippet: import { NextRequest, NextResponse } from "next/server"; import { createServerSupabaseClient } from "@/infrastructure/supabase/server"; import { SupabaseWishlistRepository } from "@/infrastructure/wishlist/supabase-wishlist-repository"; import { AddToWishlist } from "@/application/wishlist/use-cases
+-------------------
+
+Blob bd652d4c7111d7c2a756b07fa55abfc745c5e525
+Snippet: import { Redis } from "@upstash/redis"; import { AnalyticsRepository } from "@/domain/analytics/repositories/analytics-repository"; import { DashboardData } from "@/domain/analytics/entities/analytics";  export class GetDashboardAnalytics {   private redis: Redis | null = null;    constructor(privat
+-------------------
+
+Blob bde20a19554883096da55cd4d37ddb58791de66b
+Snippet: import { NotificationRepository } from "@/domain/notifications/repositories/NotificationRepository";  export interface ClearAllNotificationsInput {   userId: string; }  export class ClearAllNotifications {   constructor(private readonly notificationRepository: NotificationRepository) {}    async exe
+-------------------
+
+Blob bdfce8d6ce88631f2cd7e1d229269589c5812b46
+Snippet: import { DashboardData, CompetitorBenchmark } from "../entities/analytics";  export interface AnalyticsRepository {   /**    * Fetch structured dashboard data for a seller over a given period and subset of sections.    * @param sellerId The unique ID of the seller    * @param period The period strin
+-------------------
+
+Blob c0630fc729c667e89b0bb079310aacc6bab45b51
+Snippet: import { WishlistRepository } from "@/domain/wishlist/repositories/WishlistRepository"; import { ProductRepository } from "@/domain/products/repositories/product-repository"; import { CartRepository } from "@/domain/cart/repositories/cart-repository"; import { ValidationError, NotFoundError } from "
+-------------------
+
+Blob c1c55f03ccf1ab9b2ec96d1b9f9e0487b2f92f38
+Snippet: import { NextResponse } from "next/server"; import { createClient } from "@supabase/supabase-js"; import { SupabasePaymentRepository } from "@/infrastructure/payments/supabase-payment-repository"; import { SupabaseLedgerRepository } from "@/infrastructure/payments/supabase-ledger-repository"; import
+-------------------
+
+Blob c296323de0412b1b49ce41c841fedef21a7f77d5
+Snippet: import { Wishlist } from "../entities/Wishlist"; import { WishlistItem } from "../entities/WishlistItem";  export interface WishlistRepository {   /** Get all wishlists owned by a buyer. */   getWishlists(buyerId: string): Promise<Wishlist[]>;    /** Get a wishlist by its ID, optionally enforcing ow
+-------------------
+
+Blob c401dd1b5e5f760f1577e261751d90155292a49b
+Snippet: import { NextRequest, NextResponse } from "next/server"; import { createServerSupabaseClient } from "@/infrastructure/supabase/server"; import { SupabaseWishlistRepository } from "@/infrastructure/wishlist/supabase-wishlist-repository"; import { GetWishlists } from "@/application/wishlist/use-cases/
+-------------------
+
+Blob c73cd5e1f1335c973a10a6697f501cd535466650
+Snippet: "use client";  import { useState, useEffect } from "react"; import { useRouter } from "next/navigation"; import {   Bell,   Package,   CreditCard,   CheckCircle,   XCircle,   Truck,   Star,   MessageSquare,   MessageCircle,   ShieldCheck,   ShieldAlert,   DollarSign,   AlertTriangle,   Gift,   Check
+-------------------
+
+Blob cc07173b3032f929f60a7a8ac4225bd5ac4c38db
+Snippet: import { NextResponse } from "next/server"; import { createServerSupabaseClient } from "@/infrastructure/supabase/server"; import { SupabasePaymentRepository } from "@/infrastructure/payments/supabase-payment-repository"; import { SupabaseCheckoutSessionRepository } from "@/infrastructure/cart/supab
+-------------------
+
+Blob ce3085081e284af267266e5cbdf7434a2d7f7c2d
+Snippet: import { NextResponse } from "next/server"; import { checkAdminAuth } from "../../auth-helper";  export async function DELETE(   request: Request,   { params }: { params: Promise<{ id: string }> } ) {   const auth = await checkAdminAuth(request);   if (auth.errorResponse) return auth.errorResponse; 
+-------------------
+
+Blob ce63397550e15dca55eccf25af271d26f401eec2
+Snippet: import { NextResponse } from "next/server"; import { createServerSupabaseClient } from "@/infrastructure/supabase/server"; import { SupabaseReturnRepository } from "@/infrastructure/returns/supabase-return-repository"; import { SupabaseOrderRepository } from "@/infrastructure/orders/supabase-order-r
+-------------------
+
+Blob d21bd3a7fc950b1dca79f5a19c1bfe8d755c92fd
+Snippet: "use client";  import { useEffect, useState } from "react"; import {    TrendingUp,    ShoppingBag,    Users,    DollarSign,    AlertTriangle,    FileCheck,    Loader2,   RefreshCw } from "lucide-react"; import {    ResponsiveContainer,    AreaChart,    Area,    XAxis,    YAxis,    Tooltip,    BarCh
+-------------------
+
+Blob d2a217cf73938c80ea296f2049ada3611f5e0f5f
+Snippet: "use client";  import { useState, useRef } from "react"; import { UploadCloud, Loader2, X, AlertTriangle, Check } from "lucide-react"; import { Button } from "@/presentation/components/ui/button";  interface ReturnRequestModalProps {   orderId: string;   onSuccess: (returnRequest: any) => void;   on
+-------------------
+
+Blob d46ab3b2b5d2b627ee47027c9adde87851fc8235
+Snippet: import { Metadata } from "next"; import { notFound } from "next/navigation"; import { createServerSupabaseClient } from "@/infrastructure/supabase/server"; import { SupabaseWishlistRepository } from "@/infrastructure/wishlist/supabase-wishlist-repository"; import { GetSharedGiftList } from "@/applic
+-------------------
+
+Blob d694e6be2d6fbb3c77e65a301401a5c4c3e8ab3b
+Snippet: import { SupabaseClient } from "@supabase/supabase-js"; import { PaymentRepository } from "@/domain/payments/repositories/PaymentRepository"; import { Payment, PaymentStatus } from "@/domain/payments/entities/Payment";  export class SupabasePaymentRepository implements PaymentRepository {   construc
+-------------------
+
+Blob d7ff285aa3cdb89a07e9eeccffe69937b481682e
+Snippet: "use client";  import { useState, useEffect } from "react"; import { useRouter, useSearchParams } from "next/navigation"; import Link from "next/link"; import {   Package,   SlidersHorizontal,   ArrowRight,   Sparkles,   Gift,   Building,   CheckCircle2,   Phone,   Bookmark,   ChevronLeft,   Chevron
+-------------------
+
+Blob d8384ff72ca9ddfb3f76540edc3056a74e8f2e23
+Snippet: import { SupabaseClient } from "@supabase/supabase-js"; import { Database } from "../supabase/database.types"; import { CustomRequestRepository } from "@/domain/orders/repositories/custom-request-repository"; import { CustomRequest, BulkEnquiry } from "@/domain/orders/entities/custom-request";  expo
+-------------------
+
+Blob d853464a4b1986bdf2308ae1a69d480c78fef125
+Snippet: import { CustomRequestRepository } from "@/domain/orders/repositories/custom-request-repository"; import { CustomRequest, CustomRequestInputSchema, CustomRequestInput } from "@/domain/orders/entities/custom-request"; import { ValidationError, ForbiddenError } from "@/domain/shared/errors";  export i
+-------------------
+
+Blob da52b2c0e74191fc5e9e187bd285f28e133d144b
+Snippet: import { InvoiceService } from "@/infrastructure/invoice/invoice-service"; import { createClient } from "@/infrastructure/supabase/client";  export class GetInvoiceDownloadUrl {   private invoiceService = new InvoiceService();   private supabase = createClient();    async execute(orderId: string, re
+-------------------
+
+Blob dc711339b7f06e0ee38af826b928d0526d07f84a
+Snippet: import { SupabaseClient } from "@supabase/supabase-js"; import { Database } from "../../supabase/database.types"; import { AnalyticsRepository } from "@/domain/analytics/repositories/analytics-repository"; import {   DashboardData,   RevenueAnalytics,   OrderAnalytics,   ProductPerformance,   Custom
+-------------------
+
+Blob e15bda73778350052ac270076a11f5e8d55ad168
+Snippet: import { WishlistRepository } from "@/domain/wishlist/repositories/WishlistRepository"; import { Wishlist } from "@/domain/wishlist/entities/Wishlist"; import { GiftListSharingService } from "@/domain/wishlist/services/GiftListSharingService"; import { NotFoundError } from "@/domain/shared/errors"; 
+-------------------
+
+Blob e2e350e8767bb5eb41bf222682b9e093995e445d
+Snippet: -- ============================================================ -- Domain 20-21: Returns & Disputes — Database Schema -- ============================================================  -- 1. Create return_requests table CREATE TABLE IF NOT EXISTS public.return_requests (     id UUID PRIMARY KEY DEFAUL
+-------------------
+
+Blob e3f3c6ae779e5f8bae994994db2c2bf0e840c64a
+Snippet: import { describe, it, expect, vi, beforeEach } from "vitest"; import { RespondToReturn, RespondToReturnInput, DisputeRepository } from "./RespondToReturn"; import { ReturnRepository } from "@/domain/returns/repositories/return-repository"; import { OrderRepository } from "@/domain/orders/repositori
+-------------------
+
+Blob e540ae9d544028bd5203f0c4e0483b553839296c
+Snippet: import { NextResponse } from "next/server"; import { checkAdminAuth } from "../auth-helper";  export async function GET(request: Request) {   const auth = await checkAdminAuth(request);   if (auth.errorResponse) return auth.errorResponse;    const { supabase } = auth;    try {     // Fetch all admin
+-------------------
+
+Blob e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+Snippet: 
+-------------------
+
+Blob e758bc82dd79f29be709323a938f3339f301c2e1
+Snippet: import { CorporateUpgradeInputSchema, CorporateUpgradeInput } from "@/domain/corporate/entities/CorporateUpgradeInput"; import { ValidationError, ForbiddenError } from "@/domain/shared/errors"; import { createClient } from "@/infrastructure/supabase/client"; import { SupabaseClient } from "@supabase
+-------------------
+
+Blob e803bfe22a956a1cd99bbf862d68da42c12b0331
+Snippet: "use client";  import { useState, useTransition } from "react"; import { useRouter } from "next/navigation"; import Link from "next/link"; import { Sparkles, Calendar, DollarSign, HelpCircle, ChevronLeft, Loader2, CheckCircle, AlertTriangle } from "lucide-react"; import { Button } from "@/presentati
+-------------------
+
+Blob e9bd0058520a2506d7ec5d08ee45723a95482614
+Snippet: import { z } from "zod";  const gstinRegex = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/;  export const CorporateUpgradeInputSchema = z.object({   company_name: z.string().min(2, "Company name must be at least 2 characters").max(200, "Company name is too long"),   gst_number: z.strin
+-------------------
+
+Blob eb266d616bb39bf4bc02f53102d40de165f9635f
+Snippet: import { describe, it, expect, vi, beforeEach } from "vitest"; import { GetDashboardAnalytics } from "./GetDashboardAnalytics"; import { AnalyticsRepository } from "@/domain/analytics/repositories/analytics-repository"; import { DashboardData } from "@/domain/analytics/entities/analytics";  // Mock 
+-------------------
+
+Blob ee48f446ded923ec51676e3f4dade7cb40fdfe37
+Snippet: import { PaymentRepository } from "@/domain/payments/repositories/PaymentRepository"; import { LedgerRepository } from "@/domain/payments/repositories/LedgerRepository"; import { CheckoutSessionRepository } from "@/domain/cart/repositories/checkout-session-repository"; import { OrderRepository } fro
+-------------------
+
+Blob eec2dc62dfdb94a3145dde6ae8af248bb6ad4d7b
+Snippet: "use client";  import { useState, useEffect } from "react"; import { useRouter, useSearchParams } from "next/navigation"; import Link from "next/link"; import {   Package,   SlidersHorizontal,   ArrowRight,   Sparkles,   Gift,   Building,   CheckCircle2,   Phone,   Bookmark,   ChevronLeft,   Chevron
+-------------------
+
+Blob ef2e30cfb7e2f956302dbc7381c4a90f0a76c38f
+Snippet: "use client";  import React from "react"; import { Star, MessageSquare, User } from "lucide-react"; import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer } from "recharts";  interface RecentReview {   id: string;   rating: number;   comment: string;   createdAt: string;   buyerName: string; }  i
+-------------------
+
+Blob efa062d223d16892e15c4f002e50b5da046c8136
+Snippet: export class GiftListSharingService {   /**    * Generates a unique secure token (UUID v4) for public sharing.    */   static generateShareToken(): string {     return crypto.randomUUID();   } } 
+-------------------
+
+Blob f57eae43e83ca9c9959d975bfc63dfb4d61d0950
+Snippet: import { NotificationRepository } from "@/domain/notifications/repositories/NotificationRepository";  export interface MarkAsReadInput {   id: string;   userId: string; }  export class MarkAsRead {   constructor(private readonly notificationRepository: NotificationRepository) {}    async execute(inp
+-------------------
+
+Blob fb2d9200846ca5ffd92eb33466863c89e33993fc
+Snippet: import { describe, it, expect, vi, beforeEach } from "vitest"; import { SubmitBulkEnquiry } from "./SubmitBulkEnquiry"; import { CustomRequestRepository } from "@/domain/orders/repositories/custom-request-repository"; import { ValidationError, ForbiddenError } from "@/domain/shared/errors";  describ
+-------------------
+
+Blob fb4a1c110253c77720131d78cafe4320f68093b5
+Snippet: import { OrderRepository } from "@/domain/orders/repositories/order-repository"; import { ReturnRepository } from "@/domain/returns/repositories/return-repository"; import { ReturnRequestStatus } from "@/domain/returns/entities/return-request"; import { ValidationError, ForbiddenError, NotFoundError
+-------------------
+
+Blob fe12a607db351b5cf7fa68803a2f7c31766b0c91
+Snippet: import { SupabaseClient } from "@supabase/supabase-js"; import { Database } from "../supabase/database.types"; import {   NotificationRepository,   GetNotificationsOptions,   PaginatedNotifications, } from "@/domain/notifications/repositories/NotificationRepository"; import { Notification } from "@/
+-------------------

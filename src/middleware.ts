@@ -3,25 +3,19 @@ import { NextResponse, type NextRequest } from "next/server";
 import { Ratelimit } from "@upstash/ratelimit";
 import { Redis } from "@upstash/redis";
 
-/**
- * Rate limiter - lazily initialized to avoid Edge runtime errors
- * when Redis credentials are not configured.
- */
 let _ratelimit: Ratelimit | null | undefined;
 
 function getRatelimit(): Ratelimit | null {
   if (_ratelimit !== undefined) return _ratelimit;
-  
-  const url = process.env.UPSTASH_REDIS_REST_URL;
+  const url   = process.env.UPSTASH_REDIS_REST_URL;
   const token = process.env.UPSTASH_REDIS_REST_TOKEN;
-  
-  if (url && url.startsWith("https://") && token && token.length > 20) {
+  if (url?.startsWith("https://") && token && token.length > 20) {
     try {
       _ratelimit = new Ratelimit({
-        redis: new Redis({ url, token }),
-        limiter: Ratelimit.slidingWindow(60, "1 m"),
+        redis:    new Redis({ url, token }),
+        limiter:  Ratelimit.slidingWindow(60, "1 m"),
         analytics: true,
-        prefix: "tinted:ratelimit",
+        prefix:   "tinted:ratelimit",
       });
     } catch {
       _ratelimit = null;
@@ -32,47 +26,37 @@ function getRatelimit(): Ratelimit | null {
   return _ratelimit;
 }
 
-/**
- * Next.js Middleware
- * - Refreshes Supabase auth session on every request
- * - Applies global rate limiting
- * - Protects auth-required routes
- * - Adds security headers and request tracing
- */
 export async function middleware(request: NextRequest) {
   const requestId = crypto.randomUUID();
 
-  // ── Rate Limiting ──
+  // ── Global rate limiting ──
   const ratelimit = getRatelimit();
   if (ratelimit) {
     const ip = request.headers.get("x-forwarded-for")?.split(",")[0] ?? "127.0.0.1";
     const { success, limit, reset, remaining } = await ratelimit.limit(ip);
-
     if (!success) {
       return NextResponse.json(
         {
           error: {
             code: "RATE_LIMIT_EXCEEDED",
-            message: `Too many requests. Please try again in ${Math.ceil((reset - Date.now()) / 1000)} seconds.`,
+            message: `Too many requests. Retry in ${Math.ceil((reset - Date.now()) / 1000)}s.`,
           },
         },
         {
           status: 429,
           headers: {
-            "X-RateLimit-Limit": limit.toString(),
+            "X-RateLimit-Limit":     limit.toString(),
             "X-RateLimit-Remaining": remaining.toString(),
-            "X-RateLimit-Reset": reset.toString(),
-            "X-Request-ID": requestId,
+            "X-RateLimit-Reset":     reset.toString(),
+            "X-Request-ID":          requestId,
           },
-        },
+        }
       );
     }
   }
 
-  // ── Supabase Session Refresh ──
-  let supabaseResponse = NextResponse.next({
-    request,
-  });
+  // ── Supabase session refresh ──
+  let supabaseResponse = NextResponse.next({ request });
 
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -82,28 +66,70 @@ export async function middleware(request: NextRequest) {
         getAll() {
           return request.cookies.getAll();
         },
-        setAll(cookiesToSet: { name: string; value: string; options?: Record<string, unknown> }[]) {
-          cookiesToSet.forEach(({ name, value }: { name: string; value: string }) => request.cookies.set(name, value));
+        setAll(cookiesToSet: any[]) {
+          cookiesToSet.forEach(({ name, value }: any) => request.cookies.set(name, value));
           supabaseResponse = NextResponse.next({ request });
-          cookiesToSet.forEach(({ name, value, options }: { name: string; value: string; options?: Record<string, unknown> }) =>
-            supabaseResponse.cookies.set(name, value, options),
+          cookiesToSet.forEach(({ name, value, options }: any) =>
+            supabaseResponse.cookies.set(name, value, options)
           );
         },
       },
-    },
+    }
   );
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  // ── Route Protection ──
+  const { data: { user } } = await supabase.auth.getUser();
   const pathname = request.nextUrl.pathname;
 
-  // Auth-required routes
-  const authRoutes = ["/cart", "/checkout", "/orders", "/wishlist", "/messages", "/quiz", "/account"];
-  const isAuthRoute = authRoutes.some((route) => pathname.startsWith(route));
+  // Block public admin signup — no authenticated check needed.
+  if (pathname === "/signup/admin") {
+    return NextResponse.redirect(new URL("/", request.url));
+  }
 
+  // ── Onboarding routes: require auth + correct role ──
+  if (pathname.startsWith("/onboarding/")) {
+    if (!user) {
+      const url = request.nextUrl.clone();
+      url.pathname = "/login";
+      url.searchParams.set("redirect", pathname);
+      return NextResponse.redirect(url);
+    }
+
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("role, onboarding_complete, is_active")
+      .eq("id", user.id)
+      .single();
+
+    // Suspended during onboarding — shouldn't happen but guard it.
+    if (profile && !profile.is_active) {
+      return NextResponse.redirect(new URL("/suspended", request.url));
+    }
+
+    // Already finished onboarding — don't let them re-run the wizard.
+    if (profile?.onboarding_complete) {
+      if (profile.role === "seller") {
+        return NextResponse.redirect(new URL("/dashboard", request.url));
+      }
+      if (profile.role === "admin")  return NextResponse.redirect(new URL("/admin", request.url));
+      return NextResponse.redirect(new URL("/", request.url));
+    }
+
+    // Role mismatch — e.g. a buyer hitting /onboarding/seller.
+    if (
+      (pathname.startsWith("/onboarding/seller")    && profile?.role !== "seller") ||
+      (pathname.startsWith("/onboarding/corporate") && profile?.role !== "corporate") ||
+      (pathname.startsWith("/onboarding/buyer")     && profile?.role !== "buyer")
+    ) {
+      return NextResponse.redirect(new URL("/", request.url));
+    }
+  }
+
+  // ── Auth-required routes ──
+  const authRoutes = [
+    "/cart", "/checkout", "/orders", "/wishlist",
+    "/messages", "/chats", "/quiz", "/account",
+  ];
+  const isAuthRoute = authRoutes.some((r) => pathname.startsWith(r));
   if (isAuthRoute && !user) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
@@ -111,8 +137,15 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
-  // Seller-only routes
-  if (pathname.startsWith("/dashboard") && user) {
+  // ── Seller-only routes ──
+  if (pathname.startsWith("/dashboard")) {
+    if (!user) {
+      const url = request.nextUrl.clone();
+      url.pathname = "/login";
+      url.searchParams.set("redirect", pathname);
+      return NextResponse.redirect(url);
+    }
+
     const { data: profile } = await supabase
       .from("profiles")
       .select("role, is_active, onboarding_complete")
@@ -130,8 +163,15 @@ export async function middleware(request: NextRequest) {
     }
   }
 
-  // Admin-only routes
-  if (pathname.startsWith("/admin") && user) {
+  // ── Admin-only routes ──
+  if (pathname.startsWith("/admin")) {
+    if (!user) {
+      const url = request.nextUrl.clone();
+      url.pathname = "/login";
+      url.searchParams.set("redirect", pathname);
+      return NextResponse.redirect(url);
+    }
+
     const { data: profile } = await supabase
       .from("profiles")
       .select("role")
@@ -143,26 +183,12 @@ export async function middleware(request: NextRequest) {
     }
   }
 
-  // Block public admin signup
-  if (pathname === "/signup/admin") {
-    return NextResponse.redirect(new URL("/", request.url));
-  }
-
-  // ── Add Headers ──
   supabaseResponse.headers.set("X-Request-ID", requestId);
-
   return supabaseResponse;
 }
 
 export const config = {
   matcher: [
-    /*
-     * Match all request paths except:
-     * - _next/static (static files)
-     * - _next/image (image optimization)
-     * - favicon.ico (favicon)
-     * - public assets (images, svgs, etc.)
-     */
     "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
   ],
 };
