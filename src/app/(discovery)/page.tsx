@@ -3,6 +3,7 @@ import { ArrowRight, ShoppingBag, Sparkles, Heart, Shield, Package } from "lucid
 import { Button } from "@/presentation/components/ui/button";
 import { createServerSupabaseClient } from "@/infrastructure/supabase/server";
 import { SupabaseProductRepository } from "@/infrastructure/products/supabase-product-repository";
+import { WishlistHeart } from "@/presentation/components/product/WishlistHeart";
 
 export default async function HomePage() {
   let products: any[] = [];
@@ -157,6 +158,9 @@ export default async function HomePage() {
                       Sale
                     </div>
                   )}
+                  <div className="absolute top-4 right-4 z-10">
+                    <WishlistHeart productId={product.id} className="shadow-md" />
+                  </div>
                 </div>
                 
                 <div className="p-4 flex flex-col flex-grow">

@@ -28,6 +28,8 @@ export class SupabaseProductRepository implements ProductRepository {
       accepts_branding: dbProduct.accepts_branding,
       is_published: dbProduct.is_published,
       is_archived: dbProduct.is_archived,
+      is_corporate: dbProduct.is_corporate,
+      corporate_category: dbProduct.corporate_category,
       created_at: new Date(dbProduct.created_at),
       updated_at: new Date(dbProduct.updated_at),
       variants: dbProduct.product_variants || [],
@@ -203,6 +205,22 @@ export class SupabaseProductRepository implements ProductRepository {
       supabaseQuery = supabaseQuery.eq("seller_profiles.is_verified", true);
     } else if (filters?.sellerType === "bulk_ready") {
       supabaseQuery = supabaseQuery.eq("seller_profiles.is_bulk_ready", true);
+    }
+
+    // Corporate filters
+    if (filters?.is_corporate !== undefined) {
+      supabaseQuery = supabaseQuery.eq("is_corporate", filters.is_corporate);
+    } else {
+      supabaseQuery = supabaseQuery.eq("is_corporate", false);
+    }
+    if (filters?.corporate_category) {
+      supabaseQuery = supabaseQuery.eq("corporate_category", filters.corporate_category);
+    }
+    if (filters?.accepts_branding !== undefined) {
+      supabaseQuery = supabaseQuery.eq("accepts_branding", filters.accepts_branding);
+    }
+    if (filters?.is_bulk_ready !== undefined) {
+      supabaseQuery = supabaseQuery.eq("seller_profiles.is_bulk_ready", filters.is_bulk_ready);
     }
 
     // Sorting

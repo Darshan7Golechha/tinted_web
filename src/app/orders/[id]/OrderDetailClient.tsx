@@ -52,6 +52,10 @@ export default function OrderDetailClient({
   const [isPending, startTransition] = useTransition();
   const [showCancelModal, setShowCancelModal] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
+  const [showReturnModal, setShowReturnModal] = useState(false);
+  const [returnReason, setReturnReason] = useState<"damaged" | "wrong_item">("damaged");
+  const [returnDesc, setReturnDesc] = useState("");
+  const [returnImages, setReturnImages] = useState<string[]>(["https://images.unsplash.com/photo-1578271887123-267a26f04fe5"]); // Default product defect mockup image
   const [error, setError] = useState<string | null>(null);
 
   const [reviewedProductIds, setReviewedProductIds] = useState<string[]>(
@@ -61,6 +65,35 @@ export default function OrderDetailClient({
     id: string;
     title: string;
   } | null>(null);
+
+  const handleReturnSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    startTransition(async () => {
+      try {
+        const res = await fetch(`/api/orders/${order.id}/return`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            reason: returnReason,
+            description: returnDesc,
+            images: returnImages,
+          }),
+        });
+
+        const json = await res.json();
+        if (!res.ok) {
+          setError(json.error?.message || "Failed to submit return request.");
+          return;
+        }
+
+        setShowReturnModal(false);
+        router.refresh();
+      } catch {
+        setError("An error occurred. Please try again.");
+      }
+    });
+  };
 
   // Status mapping
   let currentStatusIndex = STATUS_TIMELINE.findIndex((s) => s.status === order.status);
@@ -162,6 +195,15 @@ export default function OrderDetailClient({
               ) : (
                 "Mark as Delivered"
               )}
+            </Button>
+          )}
+          {(order.status === "delivered" || order.status === "completed") && (
+            <Button
+              onClick={() => setShowReturnModal(true)}
+              size="sm"
+              className="rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-semibold"
+            >
+              Request Return
             </Button>
           )}
         </div>
@@ -433,6 +475,84 @@ export default function OrderDetailClient({
           }}
           onClose={() => setActiveReviewProduct(null)}
         />
+      )}
+
+      {/* Return Modal */}
+      {showReturnModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="bg-white border rounded-2xl max-w-md w-full p-6 shadow-xl space-y-4 animate-in zoom-in-95 duration-200">
+            <div>
+              <h3 className="text-lg font-bold text-gray-900">Request Order Return</h3>
+              <p className="text-xs text-gray-400 mt-1">
+                Returns must be requested within 3 days of delivery.
+              </p>
+            </div>
+
+            <form onSubmit={handleReturnSubmit} className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 mb-1">
+                  Reason for return
+                </label>
+                <select
+                  value={returnReason}
+                  onChange={(e) => setReturnReason(e.target.value as "damaged" | "wrong_item")}
+                  className="flex w-full rounded-xl border border-input bg-background px-3 py-2 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20"
+                >
+                  <option value="damaged">Item Damaged / Defective</option>
+                  <option value="wrong_item">Incorrect Item Delivered</option>
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="returnDesc" className="block text-xs font-semibold text-gray-700 mb-1">
+                  Additional Details (optional)
+                </label>
+                <textarea
+                  id="returnDesc"
+                  rows={3}
+                  maxLength={500}
+                  placeholder="Describe the issue in detail..."
+                  value={returnDesc}
+                  onChange={(e) => setReturnDesc(e.target.value)}
+                  className="flex w-full rounded-xl border border-input bg-background px-3 py-2 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 resize-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 mb-1">
+                  Evidence Image URL (required for verification)
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={returnImages[0] || ""}
+                  onChange={(e) => setReturnImages([e.target.value])}
+                  placeholder="Enter a photo proof URL..."
+                  className="flex w-full rounded-xl border border-input bg-background px-3 py-2 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => setShowReturnModal(false)}
+                  size="sm"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={isPending}
+                  size="sm"
+                  className="bg-amber-600 hover:bg-amber-700 text-white rounded-xl font-semibold"
+                >
+                  {isPending ? "Submitting..." : "Submit Return"}
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
     </div>
   );

@@ -1,5 +1,6 @@
 import { Navbar } from "@/presentation/components/layout/navbar";
 import { GiftFinderWidget } from "@/presentation/components/layout/GiftFinderWidget";
+import Script from "next/script";
 
 export default function DiscoveryLayout({
   children,
@@ -13,6 +14,7 @@ export default function DiscoveryLayout({
         {children}
       </main>
       <GiftFinderWidget />
+      <Script src="https://checkout.razorpay.com/v1/checkout.js" strategy="lazyOnload" />
       <footer className="bg-gray-50 border-t py-12">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-8">

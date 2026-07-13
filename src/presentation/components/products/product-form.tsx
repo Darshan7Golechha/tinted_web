@@ -315,6 +315,9 @@ export function ProductForm({ initialData }: ProductFormProps) {
     accepts_branding:            initialData?.accepts_branding ?? false,
   });
 
+  const [isCorporate, setIsCorporate] = useState(initialData?.is_corporate ?? false);
+  const [corporateCategory, setCorporateCategory] = useState<string | null>(initialData?.corporate_category ?? null);
+
   // ── Submit ────────────────────────────────────────────────────────────────
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -345,6 +348,8 @@ export function ProductForm({ initialData }: ProductFormProps) {
                                       ? parseFloat(formData.gift_wrap_price) || 0
                                       : 0,
       accepts_branding:             formData.accepts_branding,
+      is_corporate:                 isCorporate,
+      corporate_category:           isCorporate && corporateCategory ? corporateCategory : null,
       images:                       productImages,
       video_url:                    videoUrl ?? undefined,
       occasion_tags:                occasionTags as any,
@@ -826,6 +831,59 @@ export function ProductForm({ initialData }: ProductFormProps) {
           <p className="text-sm text-gray-400">
             No variants — buyers purchase the product as-is.
           </p>
+        )}
+      </section>
+
+      {/* ── Section 6: Corporate Gifting ─────────────────────────────────── */}
+      <section className="space-y-5">
+        <h3 className="text-base font-semibold text-gray-900 border-b pb-2">Corporate Gifting</h3>
+        
+        <div className="flex items-start gap-3">
+          <input
+            type="checkbox"
+            id="is_corporate"
+            checked={isCorporate}
+            onChange={(e) => {
+              setIsCorporate(e.target.checked);
+              if (!e.target.checked) {
+                setCorporateCategory(null);
+              }
+            }}
+            className="mt-0.5 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
+          />
+          <div className="flex-grow">
+            <label htmlFor="is_corporate" className="text-sm font-medium text-gray-700 cursor-pointer">
+              List this product as a Corporate Gifting item
+            </label>
+            <p className="text-xs text-gray-400 mt-0.5">
+              Corporate items are displayed in the exclusive Corporate Gifting Catalog.
+            </p>
+          </div>
+        </div>
+
+        {isCorporate && (
+          <div className="space-y-4 animate-in fade-in slide-in-from-top-1 duration-200">
+            <div>
+              <label htmlFor="corporate_category" className="block text-xs font-semibold text-gray-700 mb-1">
+                Corporate Catalog Category
+              </label>
+              <select
+                id="corporate_category"
+                value={corporateCategory || ""}
+                onChange={(e) => setCorporateCategory(e.target.value || null)}
+                className="flex h-11 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm
+                           focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20"
+              >
+                <option value="">-- Select a Category --</option>
+                <option value="Employee Welcome Kits">Employee Welcome Kits</option>
+                <option value="Eco Friendly Gifts">Eco Friendly Gifts</option>
+                <option value="Client Gifting">Client Gifting</option>
+                <option value="Custom Swag">Custom Swag</option>
+                <option value="Festive Bundles">Festive Bundles</option>
+                <option value="Executive Gifts">Executive Gifts</option>
+              </select>
+            </div>
+          </div>
         )}
       </section>
 

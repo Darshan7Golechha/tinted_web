@@ -76,6 +76,8 @@ export const CreateProductInputBaseSchema = z.object({
   gift_wrap_price: z.number().min(0).optional().nullable(),
   personalisation_instructions: z.string().max(500).optional().nullable(),
   accepts_branding: z.boolean().default(false),
+  is_corporate: z.boolean().default(false).optional(),
+  corporate_category: z.string().optional().nullable(),
   is_published: z.boolean().optional(),
   variants: z.array(ProductVariantSchema).max(20).default([]),
   images: z.array(ProductImageSchema).min(1, "At least one image is required").max(8, "Maximum 8 images allowed"),
@@ -111,4 +113,6 @@ export interface Product extends Omit<CreateProductInput, "variants" | "images">
   updated_at: Date;
   variants?: ProductVariant[];
   images?: ProductImage[];
+  is_corporate?: boolean;
+  corporate_category?: string | null;
 }

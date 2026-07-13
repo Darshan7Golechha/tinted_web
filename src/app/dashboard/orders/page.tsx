@@ -41,10 +41,37 @@ export default async function SellerOrdersDashboardPage() {
   const customRequestRepository = new SupabaseCustomRequestRepository(supabase);
 
   // Fetch orders and category-matching custom requests in parallel
-  const [orders, customRequests] = await Promise.all([
+  const [rawOrders, customRequests] = await Promise.all([
     orderRepository.getOrdersForSeller(user.id),
     customRequestRepository.getCustomRequestsForSellerCategory(specializationTags),
   ]);
+
+  const orders = await Promise.all(
+    rawOrders.map(async (order) => {
+      const { data: buyerProfile } = await supabase
+        .from("profiles")
+        .select("role")
+        .eq("id", order.buyerId)
+        .single();
+      const isCorporateBuyer = buyerProfile?.role === "corporate";
+
+      const productIds = order.items?.map((item) => item.productId) || [];
+      let hasCorporateItems = false;
+      if (productIds.length > 0) {
+        const { data: corporateProducts } = await supabase
+          .from("products")
+          .select("id")
+          .in("id", productIds)
+          .eq("is_corporate", true);
+        hasCorporateItems = (corporateProducts && corporateProducts.length > 0) || false;
+      }
+
+      return {
+        ...order,
+        isCorporateOrder: isCorporateBuyer && hasCorporateItems,
+      };
+    })
+  );
 
   return (
     <div className="max-w-5xl mx-auto px-4 py-8">

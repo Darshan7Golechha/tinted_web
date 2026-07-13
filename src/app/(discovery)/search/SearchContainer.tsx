@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { Product } from "@/domain/products/entities/product";
+import { WishlistHeart } from "@/presentation/components/product/WishlistHeart";
 
 interface SellerCard {
   id: string;
@@ -489,6 +490,10 @@ export function SearchContainer({
                         Sale
                       </div>
                     )}
+
+                    <div className="absolute top-4 right-4 z-10">
+                      <WishlistHeart productId={product.id} className="shadow-md" />
+                    </div>
                   </div>
                   
                   <div className="p-4 flex flex-col flex-1">

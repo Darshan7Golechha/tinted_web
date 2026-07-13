@@ -160,6 +160,7 @@ export default function CheckoutClientPage({ initialCart, initialAddresses }: Pr
     setCheckoutError(null);
     startTransition(async () => {
       try {
+        // 1. Create checkout session
         const res = await fetch("/api/checkout/session", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -176,25 +177,79 @@ export default function CheckoutClientPage({ initialCart, initialAddresses }: Pr
         }
 
         const session = json.data;
-        
-        // Complete checkout by placing orders (mocking successful payment capture)
-        const completeRes = await fetch("/api/checkout/complete", {
+
+        // 2. Create Razorpay order
+        const payOrderRes = await fetch("/api/payments/create-order", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ checkout_session_id: session.id }),
         });
 
-        const completeJson = await completeRes.json();
-        if (!completeRes.ok) {
-          setCheckoutError(completeJson.error?.message || "Failed to finalize order placement.");
+        const payOrderJson = await payOrderRes.json();
+        if (!payOrderRes.ok) {
+          setCheckoutError(payOrderJson.error?.message || "Failed to create payment order.");
           return;
         }
 
-        // Trigger cart badge count update in header
-        window.dispatchEvent(new CustomEvent("tinted:badge-update", { detail: { type: "cart" } }));
+        const { razorpay_order_id, amount_paise, currency, key_id } = payOrderJson.data;
 
-        alert(`Order placed successfully! Redirecting to your order history...`);
-        router.push("/orders");
+        if (typeof (window as any).Razorpay === "undefined") {
+          setCheckoutError("Razorpay SDK is not loaded. Please wait a moment and try again.");
+          return;
+        }
+
+        // 3. Open Razorpay modal
+        const options = {
+          key: key_id,
+          amount: amount_paise,
+          currency: currency,
+          name: "Tinted Marketplace",
+          description: "Order Purchase",
+          order_id: razorpay_order_id,
+          handler: async function (response: any) {
+            // 4. Complete checkout and place orders
+            try {
+              const completeRes = await fetch("/api/checkout/complete", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  checkout_session_id: session.id,
+                  razorpay_payment_id: response.razorpay_payment_id,
+                  razorpay_signature: response.razorpay_signature,
+                }),
+              });
+
+              const completeJson = await completeRes.json();
+              if (!completeRes.ok) {
+                setCheckoutError(completeJson.error?.message || "Failed to finalize order placement.");
+                return;
+              }
+
+              // Trigger cart badge count update in header
+              window.dispatchEvent(new CustomEvent("tinted:badge-update", { detail: { type: "cart" } }));
+
+              alert(`Order placed successfully! Redirecting to your order history...`);
+              router.push("/orders");
+            } catch {
+              setCheckoutError("Failed to verify payment and complete order.");
+            }
+          },
+          prefill: {
+            name: "Buyer",
+            email: "buyer@example.com",
+          },
+          theme: {
+            color: "#e2664f",
+          },
+          modal: {
+            ondismiss: function () {
+              setCheckoutError("Payment was cancelled. You can try again.");
+            }
+          }
+        };
+
+        const rzp = new (window as any).Razorpay(options);
+        rzp.open();
       } catch {
         setCheckoutError("An error occurred during checkout. Please try again.");
       }

@@ -104,6 +104,11 @@ export function Navbar() {
                 Gift Finder
               </Button>
             </Link>
+            <Link href="/corporate">
+              <Button variant="ghost" size="sm" className="font-semibold text-emerald-700 hover:text-emerald-800 hover:bg-emerald-50/50">
+                Corporate Gifts
+              </Button>
+            </Link>
             <Link href="/dashboard">
               <Button variant="ghost" size="sm" className="font-medium text-gray-600">
                 Sell
