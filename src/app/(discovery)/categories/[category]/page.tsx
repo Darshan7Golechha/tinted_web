@@ -4,6 +4,7 @@ import { Button } from "@/presentation/components/ui/button";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ALLOWED_PRODUCT_CATEGORIES, Product } from "@/domain/products/entities/product";
+import { CATEGORY_METADATA, ProductCategory } from "@/domain/shared/constants";
 
 export async function generateMetadata({ params }: any) {
   const { category } = await params;
@@ -19,7 +20,7 @@ export default async function CategoryPage({ params }: any) {
   const decodedCategory = decodeURIComponent(category);
 
   // Validate category exists
-  if (!ALLOWED_PRODUCT_CATEGORIES.includes(decodedCategory as any)) {
+  if (!ALLOWED_PRODUCT_CATEGORIES.includes(decodedCategory as unknown as typeof ALLOWED_PRODUCT_CATEGORIES[number])) {
     notFound();
   }
 
@@ -28,10 +29,11 @@ export default async function CategoryPage({ params }: any) {
   });
 
   const products = result.products;
+  const subcategories = CATEGORY_METADATA[decodedCategory as ProductCategory]?.subcategories || [];
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12 border-b pb-8">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-8 border-b pb-8">
         <div>
           <nav className="flex text-sm text-gray-500 mb-4">
             <Link href="/" className="hover:text-primary">Home</Link>
@@ -44,14 +46,30 @@ export default async function CategoryPage({ params }: any) {
             Each piece is unique and made by skilled artisans.
           </p>
         </div>
-        <Button variant="outline" className="flex items-center gap-2">
-          <Filter className="h-4 w-4" />
-          Filter & Sort
-        </Button>
+        <Link href={`/search?category=${encodeURIComponent(decodedCategory)}`}>
+          <Button variant="outline" className="flex items-center gap-2">
+            <Filter className="h-4 w-4" />
+            Filter & Sort
+          </Button>
+        </Link>
       </div>
 
+      {subcategories.length > 0 && (
+        <div className="flex gap-2 overflow-x-auto pb-4 -mx-4 px-4 sm:mx-0 sm:px-0 mb-8 scrollbar-hide">
+          {subcategories.map((subcat) => (
+            <Link
+              key={subcat}
+              href={`/search?category=${encodeURIComponent(decodedCategory)}&q=${encodeURIComponent(subcat)}`}
+              className="whitespace-nowrap px-4 py-2 bg-gray-50 border hover:border-primary/30 hover:bg-primary/[0.02] text-xs font-bold text-gray-700 rounded-full transition-all shrink-0"
+            >
+              {subcat}
+            </Link>
+          ))}
+        </div>
+      )}
+
       {products.length > 0 ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-8">
+        <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-8">
           {products.map((product: Product) => (
             <Link key={product.id} href={`/products/${product.id}`} className="group space-y-4">
               <div className="aspect-[4/5] relative rounded-2xl overflow-hidden bg-gray-100 shadow-sm border">

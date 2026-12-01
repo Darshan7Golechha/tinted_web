@@ -42,12 +42,15 @@ export interface OrderRepository {
     userId: string,
     previousStatus: OrderStatus | null,
     trackingUrl?: string | null,
-    estimatedDeliveryDate?: Date | null
+    estimatedDeliveryDate?: Date | null,
+    trackingId?: string | null
   ): Promise<void>;
 
   cancelOrder(orderId: string, reason: string, cancelledAt: Date): Promise<void>;
 
   isSessionProcessed(sessionId: string): Promise<boolean>;
+
+  getOrdersBySessionId(sessionId: string): Promise<Order[]>;
 
   getDeliveredOrdersOlderThan(days: number): Promise<Order[]>;
 

@@ -26,6 +26,10 @@ export class SupabaseProductRepository implements ProductRepository {
       gift_wrap_price: dbProduct.gift_wrap_price,
       personalisation_instructions: dbProduct.personalisation_instructions,
       accepts_branding: dbProduct.accepts_branding,
+      accepts_bulk_orders: dbProduct.accepts_bulk_orders ?? false,
+      min_bulk_quantity: dbProduct.min_bulk_quantity ?? 10,
+      bulk_pricing_note: dbProduct.bulk_pricing_note || null,
+      production_lead_time_days: dbProduct.production_lead_time_days ?? 7,
       is_published: dbProduct.is_published,
       is_archived: dbProduct.is_archived,
       is_corporate: dbProduct.is_corporate,
@@ -196,8 +200,8 @@ export class SupabaseProductRepository implements ProductRepository {
     }
 
     // City
-    if (filters?.city) {
-      supabaseQuery = supabaseQuery.eq("seller_profiles.city", filters.city);
+    if (filters?.city && filters.city.trim().length > 0) {
+      supabaseQuery = supabaseQuery.ilike("seller_profiles.city", `%${filters.city.trim()}%`);
     }
 
     // Seller type
@@ -361,9 +365,10 @@ export class SupabaseProductRepository implements ProductRepository {
   }
 
   async deleteProduct(sellerId: string, productId: string): Promise<void> {
+    // Soft delete by setting is_archived = true & is_published = false to preserve historical order integrity
     const { error } = await this.supabase
       .from("products")
-      .delete()
+      .update({ is_archived: true, is_published: false })
       .eq("id", productId)
       .eq("seller_id", sellerId);
 

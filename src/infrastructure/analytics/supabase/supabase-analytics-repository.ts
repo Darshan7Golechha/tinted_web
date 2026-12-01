@@ -72,8 +72,9 @@ export class SupabaseAnalyticsRepository implements AnalyticsRepository {
     const ordersList = currentOrders || [];
 
     // Calculate core metrics to populate key_metrics
+    const validRevenueStatuses = ["paid", "processing", "shipped", "delivered", "completed"];
     const deliveredOrders = ordersList.filter(
-      (o) => o.status === "delivered" || o.status === "completed"
+      (o) => validRevenueStatuses.includes(o.status)
     );
     const totalRevenue = deliveredOrders.reduce(
       (sum, o) => sum + Number(o.total_price),
@@ -88,17 +89,30 @@ export class SupabaseAnalyticsRepository implements AnalyticsRepository {
           nonCancelledOrders.length
         : 0;
 
-    // Get average rating for key metrics
-    const { data: ratingData } = await this.supabase
-      .from("vendor_reviews")
-      .select("rating")
-      .eq("seller_id", sellerId)
-      .eq("moderation_status", "approved")
-      .eq("is_removed", false);
+    // Get average rating across vendor & product reviews for key metrics
+    const [vendorRevRes, prodRevRes] = await Promise.all([
+      this.supabase
+        .from("vendor_reviews")
+        .select("rating")
+        .eq("seller_id", sellerId)
+        .eq("moderation_status", "approved")
+        .eq("is_removed", false),
+      this.supabase
+        .from("product_reviews")
+        .select("rating, products!inner(seller_id)")
+        .eq("products.seller_id", sellerId)
+        .eq("moderation_status", "approved")
+        .eq("is_removed", false),
+    ]);
+
+    const allRatings = [
+      ...(vendorRevRes.data || []).map((r) => Number(r.rating)),
+      ...(prodRevRes.data || []).map((r) => Number(r.rating)),
+    ];
 
     const avgRating =
-      ratingData && ratingData.length > 0
-        ? ratingData.reduce((sum, r) => sum + r.rating, 0) / ratingData.length
+      allRatings.length > 0
+        ? allRatings.reduce((sum, r) => sum + r, 0) / allRatings.length
         : 0;
 
     // Calculate revenue growth %
@@ -112,7 +126,7 @@ export class SupabaseAnalyticsRepository implements AnalyticsRepository {
         .lte("created_at", previousEnd.toISOString());
 
       const prevDelivered = (prevOrders || []).filter(
-        (o) => o.status === "delivered" || o.status === "completed"
+        (o) => validRevenueStatuses.includes(o.status)
       );
       const prevRevenue = prevDelivered.reduce(
         (sum, o) => sum + Number(o.total_price),
@@ -138,7 +152,7 @@ export class SupabaseAnalyticsRepository implements AnalyticsRepository {
       sections: {},
     };
 
-        // Populate revenue analytics
+    // Populate revenue analytics
     if (sections.includes("revenue")) {
       const { data: items } = await this.supabase
         .from("order_items")
@@ -157,7 +171,7 @@ export class SupabaseAnalyticsRepository implements AnalyticsRepository {
           )
         `)
         .eq("orders.seller_id", sellerId)
-        .in("orders.status", ["delivered", "completed"])
+        .in("orders.status", validRevenueStatuses)
         .gte("orders.created_at", currentStart.toISOString())
         .lte("orders.created_at", currentEnd.toISOString());
 
@@ -166,7 +180,8 @@ export class SupabaseAnalyticsRepository implements AnalyticsRepository {
       // Category breakdown
       const categoryMap = new Map<string, number>();
       itemsList.forEach((item) => {
-        const cat = (item.products as any).category;
+        const prod = Array.isArray(item.products) ? item.products[0] : item.products;
+        const cat = prod?.category || "Uncategorized";
         const rev = Number(item.quantity) * Number(item.unit_price);
         categoryMap.set(cat, (categoryMap.get(cat) || 0) + rev);
       });
@@ -177,7 +192,8 @@ export class SupabaseAnalyticsRepository implements AnalyticsRepository {
       // Product breakdown
       const productMap = new Map<string, { title: string; revenue: number }>();
       itemsList.forEach((item) => {
-        const prod = item.products as any;
+        const prod = Array.isArray(item.products) ? item.products[0] : item.products;
+        if (!prod) return;
         const rev = Number(item.quantity) * Number(item.unit_price);
         const existing = productMap.get(prod.id) || {
           title: prod.title,
@@ -245,25 +261,47 @@ export class SupabaseAnalyticsRepository implements AnalyticsRepository {
         }
       }
 
-      itemsList.forEach((item) => {
-        const orderDate = new Date((item.orders as any).created_at);
-        const itemRevenue = Number(item.quantity) * Number(item.unit_price);
-        
-        if (isDaily) {
-          const dateStr = orderDate.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-          if (dailySeriesMap.has(dateStr)) {
-            dailySeriesMap.set(dateStr, dailySeriesMap.get(dateStr)! + itemRevenue);
+      if (itemsList.length > 0) {
+        itemsList.forEach((item) => {
+          const ord = Array.isArray(item.orders) ? item.orders[0] : item.orders;
+          const orderDate = new Date(ord?.created_at || Date.now());
+          const itemRevenue = Number(item.quantity) * Number(item.unit_price);
+          
+          if (isDaily) {
+            const dateStr = orderDate.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+            if (dailySeriesMap.has(dateStr)) {
+              dailySeriesMap.set(dateStr, dailySeriesMap.get(dateStr)! + itemRevenue);
+            }
+          } else {
+            const day = orderDate.getDay();
+            const diff = orderDate.getDate() - day;
+            const sunday = new Date(orderDate.setDate(diff));
+            const dateStr = `Week of ${sunday.toLocaleDateString("en-US", { month: "short", day: "numeric" })}`;
+            if (dailySeriesMap.has(dateStr)) {
+              dailySeriesMap.set(dateStr, dailySeriesMap.get(dateStr)! + itemRevenue);
+            }
           }
-        } else {
-          const day = orderDate.getDay();
-          const diff = orderDate.getDate() - day;
-          const sunday = new Date(orderDate.setDate(diff));
-          const dateStr = `Week of ${sunday.toLocaleDateString("en-US", { month: "short", day: "numeric" })}`;
-          if (dailySeriesMap.has(dateStr)) {
-            dailySeriesMap.set(dateStr, dailySeriesMap.get(dateStr)! + itemRevenue);
+        });
+      } else {
+        deliveredOrders.forEach((ord) => {
+          const orderDate = new Date(ord.created_at);
+          const orderRev = Number(ord.total_price);
+          if (isDaily) {
+            const dateStr = orderDate.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+            if (dailySeriesMap.has(dateStr)) {
+              dailySeriesMap.set(dateStr, dailySeriesMap.get(dateStr)! + orderRev);
+            }
+          } else {
+            const day = orderDate.getDay();
+            const diff = orderDate.getDate() - day;
+            const sunday = new Date(orderDate.setDate(diff));
+            const dateStr = `Week of ${sunday.toLocaleDateString("en-US", { month: "short", day: "numeric" })}`;
+            if (dailySeriesMap.has(dateStr)) {
+              dailySeriesMap.set(dateStr, dailySeriesMap.get(dateStr)! + orderRev);
+            }
           }
-        }
-      });
+        });
+      }
 
       const dailySeries = Array.from(dailySeriesMap.entries()).map(([date, revenue]) => ({
         date,
@@ -335,7 +373,8 @@ export class SupabaseAnalyticsRepository implements AnalyticsRepository {
           .in("order_id", orderIds);
 
         (orderItemsData || []).forEach((item) => {
-          const type = (item.products as any)?.product_type || "direct";
+          const prod = Array.isArray(item.products) ? item.products[0] : item.products;
+          const type = prod?.product_type || "direct";
           const rev = Number(item.quantity) * Number(item.unit_price);
           if (type === "direct") {
             directCount += Number(item.quantity);
@@ -379,7 +418,8 @@ export class SupabaseAnalyticsRepository implements AnalyticsRepository {
       // Best selling by quantity
       const qtyMap = new Map<string, { title: string; quantity: number }>();
       allItemsList.forEach((item) => {
-        const prod = item.products as any;
+        const prod = Array.isArray(item.products) ? item.products[0] : item.products;
+        if (!prod) return;
         const existing = qtyMap.get(prod.id) || { title: prod.title, quantity: 0 };
         qtyMap.set(prod.id, {
           title: prod.title,
@@ -398,7 +438,8 @@ export class SupabaseAnalyticsRepository implements AnalyticsRepository {
       // Top revenue
       const revMap = new Map<string, { title: string; revenue: number }>();
       allItemsList.forEach((item) => {
-        const prod = item.products as any;
+        const prod = Array.isArray(item.products) ? item.products[0] : item.products;
+        if (!prod) return;
         const rev = Number(item.quantity) * Number(item.unit_price);
         const existing = revMap.get(prod.id) || { title: prod.title, revenue: 0 };
         revMap.set(prod.id, {
@@ -600,7 +641,8 @@ export class SupabaseAnalyticsRepository implements AnalyticsRepository {
         { name: string; totalSpent: number }
       >();
       (spendData || []).forEach((o) => {
-        const buyerName = (o.profiles as any)?.full_name || "Unknown Buyer";
+        const prof = Array.isArray(o.profiles) ? o.profiles[0] : o.profiles;
+        const buyerName = prof?.full_name || "Unknown Buyer";
         const existing = buyerSpendMap.get(o.buyer_id) || {
           name: buyerName,
           totalSpent: 0,
@@ -675,13 +717,16 @@ export class SupabaseAnalyticsRepository implements AnalyticsRepository {
       const recentReviews = [...revList]
         .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
         .slice(0, 3)
-        .map((r) => ({
-          id: r.id,
-          rating: r.rating,
-          comment: r.comment || "",
-          createdAt: new Date(r.created_at).toLocaleDateString(),
-          buyerName: (r.profiles as any)?.full_name || "Anonymous Buyer"
-        }));
+        .map((r) => {
+          const prof = Array.isArray(r.profiles) ? r.profiles[0] : r.profiles;
+          return {
+            id: r.id,
+            rating: r.rating,
+            comment: r.comment || "",
+            createdAt: new Date(r.created_at).toLocaleDateString(),
+            buyerName: prof?.full_name || "Anonymous Buyer"
+          };
+        });
 
       payload.sections.reviews = {
         avgRating,

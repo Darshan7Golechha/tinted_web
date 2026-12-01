@@ -36,7 +36,7 @@ export async function GET(request: NextRequest) {
 
     let type: string | undefined = undefined;
     if (typeParam) {
-      if (!ALL_NOTIFICATION_TYPES.includes(typeParam as any)) {
+      if (!ALL_NOTIFICATION_TYPES.includes(typeParam as unknown as typeof ALL_NOTIFICATION_TYPES[number])) {
         return NextResponse.json(
           { error: `Invalid notification type: ${typeParam}` },
           { status: 400 }

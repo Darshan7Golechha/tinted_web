@@ -5,6 +5,9 @@ import { OrderRepository } from "@/domain/orders/repositories/order-repository";
 import { CartRepository } from "@/domain/cart/repositories/cart-repository";
 import { PlaceOrder } from "@/application/orders/use-cases/PlaceOrder";
 import { verifyWebhookSignature } from "@/infrastructure/payments/razorpay-client";
+import { Money } from "@/domain/shared/value-objects/money";
+
+import { NotificationDispatchService } from "@/domain/notifications/services/NotificationDispatchService";
 
 export interface WebhookPayload {
   event: string;
@@ -21,7 +24,8 @@ export class HandlePaymentWebhook {
     private readonly ledgerRepository: LedgerRepository,
     private readonly checkoutSessionRepository: CheckoutSessionRepository,
     private readonly orderRepository: OrderRepository,
-    private readonly cartRepository: CartRepository
+    private readonly cartRepository: CartRepository,
+    private readonly notificationDispatchService?: NotificationDispatchService
   ) {}
 
   /**
@@ -123,12 +127,17 @@ export class HandlePaymentWebhook {
         // Link payment to order
         await this.paymentRepository.updateOrderId(payment.id, order.id);
 
-        const subtotalPaise = Math.round(
-          (order.totalPrice - order.shippingCost - order.giftWrapCost) * 100
-        );
-        const totalPaise = Math.round(order.totalPrice * 100);
-        const commissionPaise = Math.round(subtotalPaise * 0.01); // 1% platform commission
-        const sellerEarningPaise = subtotalPaise - commissionPaise;
+        const totalMoney = Money.fromINR(order.totalPrice);
+        const shippingMoney = Money.fromINR(order.shippingCost);
+        const giftWrapMoney = Money.fromINR(order.giftWrapCost);
+        const subtotalMoney = totalMoney.subtract(shippingMoney).subtract(giftWrapMoney);
+        const commissionMoney = subtotalMoney.platformFee();
+        const sellerEarningMoney = subtotalMoney.subtract(commissionMoney);
+
+        const subtotalPaise = subtotalMoney.paise;
+        const totalPaise = totalMoney.paise;
+        const commissionPaise = commissionMoney.paise;
+        const sellerEarningPaise = sellerEarningMoney.paise;
 
         // a. payment_received (full amount, buyer-side)
         await this.ledgerRepository.append({
@@ -168,6 +177,33 @@ export class HandlePaymentWebhook {
           description: `Seller earning for order ${order.id.slice(0, 8)}. Credited: ₹${(sellerEarningPaise / 100).toFixed(2)}`,
           metadata: null,
         });
+
+        // d. Dispatch email/in-app notifications if service available
+        if (this.notificationDispatchService) {
+          try {
+            // Buyer confirmation email
+            await this.notificationDispatchService.dispatch(
+              payment.buyerId,
+              "order_paid",
+              "🎉 Order Confirmed!",
+              `Thank you for your purchase! Your order #${order.id.slice(0, 8)} has been confirmed and placed with the artisan. Total: ₹${order.totalPrice.toFixed(2)}.`,
+              `/orders/${order.id}`,
+              { orderId: order.id, totalAmount: order.totalPrice }
+            );
+
+            // Seller new order notification email
+            await this.notificationDispatchService.dispatch(
+              order.sellerId,
+              "order_placed",
+              "🛍️ New Order Received!",
+              `Great news! You have received a new order #${order.id.slice(0, 8)}. Please review and accept the order in your dashboard.`,
+              `/dashboard/orders`,
+              { orderId: order.id }
+            );
+          } catch (notifErr) {
+            console.error("[Webhook] Failed to dispatch order notifications:", notifErr);
+          }
+        }
       }
 
       console.log(

@@ -16,6 +16,7 @@ export default async function CorporateGiftingPage({ searchParams }: PageProps) 
 
   // Parse filters
   const page = params.page ? Math.max(1, parseInt(params.page)) : 1;
+  const query = params.q || undefined;
   const corporateCategory = params.corporate_category || undefined;
   const minPrice = params.min_price ? parseFloat(params.min_price) : undefined;
   const maxPrice = params.max_price ? parseFloat(params.max_price) : undefined;
@@ -40,7 +41,7 @@ export default async function CorporateGiftingPage({ searchParams }: PageProps) 
   };
 
   const { products, total } = await repository.searchProducts(
-    undefined,
+    query,
     searchFilters,
     page,
     20

@@ -328,9 +328,11 @@ export class SupabaseReviewRepository implements ReviewRepository {
       .eq("id", reviewId)
       .maybeSingle();
 
-    if (prodData) {
+    if (prodData && prodData.products) {
+      const prods = prodData.products as unknown as ({ seller_id: string } | { seller_id: string }[]);
+      const sellerId = Array.isArray(prods) ? prods[0].seller_id : prods.seller_id;
       return {
-        sellerId: (prodData as any).products.seller_id,
+        sellerId,
         type: "product",
         sellerReply: prodData.seller_reply,
         sellerRepliedAt: prodData.seller_replied_at ? new Date(prodData.seller_replied_at) : null,

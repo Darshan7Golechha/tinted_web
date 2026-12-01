@@ -4,12 +4,12 @@ import { createAdminSupabaseClient } from "@/infrastructure/supabase/server";
 export async function POST(request: Request) {
   const requestId = request.headers.get("X-Request-ID") || crypto.randomUUID();
 
-  // Security Check: CRON_SECRET verification
+  // Security Check: Strict CRON_SECRET verification (fail closed)
   const authHeader = request.headers.get("Authorization");
   const cronSecret = process.env.CRON_SECRET;
-  if (cronSecret && authHeader !== `Bearer ${cronSecret}`) {
+  if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) {
     return NextResponse.json(
-      { error: { code: "UNAUTHORIZED", message: "Invalid cron auth token." } },
+      { error: { code: "UNAUTHORIZED", message: "Invalid or missing cron auth token." } },
       { status: 401, headers: { "X-Request-ID": requestId } }
     );
   }

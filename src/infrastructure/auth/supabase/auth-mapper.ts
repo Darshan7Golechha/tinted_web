@@ -27,7 +27,7 @@ export class AuthMapper {
       companyName: profile.company_name || undefined,
       companyRegNo: profile.company_reg_no || undefined,
       industry: profile.industry || undefined,
-      verificationStatus: profile.verification_status as any,
+      verificationStatus: (profile.verification_status as User["verificationStatus"]) || undefined,
       verificationNotes: profile.verification_notes || undefined,
       createdAt: new Date(profile.created_at),
       updatedAt: new Date(profile.updated_at),

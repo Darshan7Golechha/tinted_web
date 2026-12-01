@@ -6,12 +6,19 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { kycEncrypt } from "@/lib/crypto";
 
+const DocumentSchema = z.object({
+  document_type: z.enum(["id_proof", "address_proof", "gst_certificate", "company_reg"]),
+  file_url: z.string().url(),
+  file_name: z.string().min(1),
+});
+
 const KYCSchema = z.object({
   pan:               z.string().regex(/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/, "Invalid PAN format."),
   bank_account_no:   z.string().min(9, "Invalid account number.").max(18),
   bank_ifsc:         z.string().regex(/^[A-Z]{4}0[A-Z0-9]{6}$/, "Invalid IFSC code."),
   bank_account_name: z.string().min(2, "Account name is required."),
   gst_number:        z.string().optional().or(z.literal("")),
+  documents:         z.array(DocumentSchema).optional(),
 });
 
 export async function submitKYC(data: z.infer<typeof KYCSchema>) {
@@ -34,6 +41,9 @@ export async function submitKYC(data: z.infer<typeof KYCSchema>) {
       bank_ifsc:               parsed.data.bank_ifsc.toUpperCase(),
       bank_account_name:       parsed.data.bank_account_name,
       gst_number:              parsed.data.gst_number || null,
+      rejection_reason:        null,
+      reviewed_at:             null,
+      reviewed_by:             null,
       submitted_at:            new Date().toISOString(),
     });
 
@@ -42,8 +52,26 @@ export async function submitKYC(data: z.infer<typeof KYCSchema>) {
     return { error: "Failed to save KYC details. Please try again." };
   }
 
-  // Update kyc_status in seller_profiles. Since onboarding is already complete,
-  // we don't necessarily have to touch profiles.onboarding_complete, but doing so is safe.
+  // Insert uploaded documents into seller_documents if present
+  if (parsed.data.documents && parsed.data.documents.length > 0) {
+    const docRows = parsed.data.documents.map((doc) => ({
+      seller_id: user.id,
+      document_type: doc.document_type,
+      file_url: doc.file_url,
+      file_name: doc.file_name,
+      status: "pending",
+    }));
+
+    const { error: docsError } = await supabase
+      .from("seller_documents")
+      .insert(docRows);
+
+    if (docsError) {
+      console.error("[DashboardKYC] seller_documents insert error:", docsError.message);
+    }
+  }
+
+  // Update kyc_status in seller_profiles.
   const [statusResult, profileResult] = await Promise.all([
     supabase
       .from("seller_profiles")

@@ -12,6 +12,7 @@ import ProductGallery from "./ProductGallery";
 import AddToCartSection from "./AddToCartSection";
 import ProductReviewsSection from "./ProductReviewsSection";
 import MessageArtisanButton from "@/presentation/components/chat/MessageArtisanButton";
+import { ProductCard } from "@/presentation/components/product/ProductCard";
 
 interface Props {
   params: Promise<{ id: string }>;
@@ -71,6 +72,28 @@ async function getProductData(id: string) {
     (!sellerProfile.verification_expires_at ||
       new Date(sellerProfile.verification_expires_at) > new Date());
 
+  // Fetch up to 12 published products from this seller (excluding current product) to select 4 randomly
+  let sellerRelatedProducts: any[] = [];
+  const { data: sellerProducts } = await supabase
+    .from("products")
+    .select(`
+      *,
+      product_images ( image_url, sort_order )
+    `)
+    .eq("seller_id", product.seller_id)
+    .neq("id", id)
+    .eq("is_published", true)
+    .eq("is_archived", false)
+    .limit(12);
+
+  if (sellerProducts && sellerProducts.length > 0) {
+    const shuffled = [...sellerProducts].sort(() => 0.5 - Math.random());
+    sellerRelatedProducts = shuffled.slice(0, 4).map((p: any) => ({
+      ...p,
+      thumbnail_url: p.thumbnail_url || p.product_images?.[0]?.image_url || null,
+    }));
+  }
+
   // Check if authenticated user has a delivered/completed order for this product within 60 days
   let eligibleOrderId: string | null = null;
   if (user) {
@@ -101,7 +124,7 @@ async function getProductData(id: string) {
     }
   }
 
-  return { product, sellerProfile, baseProfile, user, isVerifiedActive, eligibleOrderId };
+  return { product, sellerProfile, baseProfile, user, isVerifiedActive, eligibleOrderId, sellerRelatedProducts };
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -126,7 +149,7 @@ export default async function ProductDetailPage({ params }: Props) {
   const data = await getProductData(id);
   if (!data) notFound();
 
-  const { product, sellerProfile, baseProfile, user, isVerifiedActive, eligibleOrderId } = data;
+  const { product, sellerProfile, baseProfile, user, isVerifiedActive, eligibleOrderId, sellerRelatedProducts } = data;
 
   const images: string[] = (product.product_images ?? []).map((i: any) => i.image_url);
   const variants          = product.product_variants ?? [];
@@ -137,7 +160,7 @@ export default async function ProductDetailPage({ params }: Props) {
 
   return (
     <div className="min-h-screen bg-white">
-      <div className="max-w-6xl mx-auto px-4 py-8">
+      <div className="max-w-6xl mx-auto px-4 py-8 pb-24 lg:pb-8">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-10">
 
           {/* ── Left: Gallery ─────────────────────────────────────────────── */}
@@ -148,73 +171,68 @@ export default async function ProductDetailPage({ params }: Props) {
 
             {/* Category + title */}
             <div>
-              <p className="text-xs text-indigo-600 font-semibold uppercase tracking-wide mb-1">
+              <p className="text-xs text-indigo-600 font-semibold uppercase tracking-wider mb-1">
                 {product.category}
               </p>
-              <h1 className="text-2xl font-bold text-gray-900 leading-snug">
+              <h1 className="text-2xl sm:text-3xl font-bold font-display text-gray-900 leading-snug">
                 {product.title}
               </h1>
             </div>
 
-            {/* Ratings placeholder */}
-            {product.avg_rating != null && product.review_count > 0 && (
-              <div className="flex items-center gap-2 text-sm text-gray-600">
-                <Star className="w-4 h-4 fill-amber-400 text-amber-400" />
-                <span className="font-semibold">{product.avg_rating.toFixed(1)}</span>
-                <span className="text-gray-400">({product.review_count} reviews)</span>
-              </div>
-            )}
-
             {/* Price */}
             <div className="flex items-baseline gap-3">
-              <span className="text-3xl font-bold text-gray-900">
+              <span className="text-3xl font-extrabold text-gray-900">
                 ₹{hasDiscount ? product.discounted_price : product.price}
               </span>
               {hasDiscount && (
                 <>
                   <span className="text-lg text-gray-400 line-through">₹{product.price}</span>
-                  <span className="bg-red-100 text-red-700 text-sm font-bold px-2 py-0.5 rounded-full">
-                    -{discountPct}%
+                  <span className="bg-red-100 text-red-700 text-xs font-bold px-2.5 py-0.5 rounded-full">
+                    -{discountPct}% OFF
                   </span>
                 </>
               )}
             </div>
 
-            {/* Shipping */}
-            <div className="flex items-center gap-2 text-sm text-gray-600">
-              <Truck className="w-4 h-4 text-gray-400" />
-              {product.shipping_cost === 0 ? (
-                <span className="text-green-700 font-medium">Free shipping</span>
-              ) : (
-                <span>Shipping: ₹{product.shipping_cost}</span>
-              )}
-              {product.delivery_estimate && (
-                <span className="text-gray-400">· {product.delivery_estimate}</span>
-              )}
-            </div>
-
             {/* MOQ notice */}
             {product.moq > 1 && (
-              <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-2.5 text-sm text-amber-800">
-                Minimum order: {product.moq} units
+              <div className="bg-amber-50/80 border border-amber-200/80 rounded-2xl px-4 py-2.5 text-xs font-semibold text-amber-900 flex items-center gap-2">
+                <Package2 className="w-4 h-4 text-amber-600 shrink-0" />
+                <span>Minimum Order Quantity: {product.moq} units</span>
               </div>
             )}
 
-            {/* Description */}
-            {product.description && (
-              <div>
-                <h3 className="text-sm font-semibold text-gray-700 mb-2">About this product</h3>
+            {/* Ratings & Description */}
+            <div className="space-y-3 pt-2">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-bold text-gray-900 tracking-wide uppercase">About this product</h3>
+                {product.avg_rating != null && product.review_count > 0 ? (
+                  <div className="flex items-center gap-1.5 bg-amber-50 px-2.5 py-1 rounded-full border border-amber-200/60 text-xs text-amber-900 font-bold">
+                    <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+                    <span>{product.avg_rating.toFixed(1)}</span>
+                    <span className="text-amber-700/70 font-normal">({product.review_count})</span>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-1 text-xs text-gray-400 font-medium">
+                    <Star className="w-3.5 h-3.5 text-gray-300" />
+                    <span>No reviews yet</span>
+                  </div>
+                )}
+              </div>
+
+              {product.description && (
                 <p className="text-sm text-gray-600 whitespace-pre-wrap leading-relaxed">
                   {product.description}
                 </p>
-              </div>
-            )}
+              )}
+            </div>
 
             {/* Add to cart / MTO / Notify Me */}
             <AddToCartSection
               productId={product.id}
+              productTitle={product.title}
               productType={product.product_type}
-              stockStatus={(product as any).stock_status ?? "in_stock"}
+              stockStatus={variants?.[0]?.stock_status ?? "in_stock"}
               basePrice={product.price}
               discountedPrice={product.discounted_price}
               moq={product.moq}
@@ -224,72 +242,106 @@ export default async function ProductDetailPage({ params }: Props) {
               personalisationInstructions={product.personalisation_instructions}
               isAuthenticated={!!user}
               userEmail={user?.email ?? ""}
+              acceptsBulkOrders={product.accepts_bulk_orders}
+              minBulkQuantity={product.min_bulk_quantity}
             />
 
             {/* Divider */}
             <hr className="border-gray-100" />
 
-            {/* Seller info card */}
+            {/* Premium Aesthetic Seller Info Card */}
             {sellerProfile && (
-              <div className="flex items-start gap-4 bg-gray-50 rounded-xl p-4">
-                <div className="relative w-12 h-12 rounded-xl overflow-hidden bg-indigo-100 shrink-0">
-                  {baseProfile?.avatar_url ? (
-                    <Image
-                      src={baseProfile.avatar_url}
-                      alt={sellerProfile.store_name}
-                      fill
-                      sizes="48px"
-                      className="object-cover"
-                    />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center">
-                      <span className="text-lg font-bold text-indigo-400">
+              <div className="bg-gradient-to-br from-slate-50 via-white to-indigo-50/40 rounded-3xl p-5 border border-indigo-100/80 shadow-xs hover:shadow-sm transition-all space-y-4">
+                <div className="flex items-center gap-4">
+                  <div className="relative w-14 h-14 rounded-2xl overflow-hidden bg-gradient-to-tr from-indigo-500 to-purple-500 shrink-0 border-2 border-white shadow-md">
+                    {baseProfile?.avatar_url ? (
+                      <Image
+                        src={baseProfile.avatar_url}
+                        alt={sellerProfile.store_name}
+                        fill
+                        sizes="56px"
+                        className="object-cover"
+                      />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center text-white font-bold text-xl">
                         {sellerProfile.store_name.charAt(0).toUpperCase()}
-                      </span>
-                    </div>
-                  )}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <Link
-                      href={`/shop/${sellerProfile.store_slug}`}
-                      className="text-sm font-semibold text-gray-900 hover:text-indigo-600 transition-colors"
-                    >
-                      {sellerProfile.store_name}
-                    </Link>
-                    {isVerifiedActive && (
-                      <span className="inline-flex items-center gap-1 bg-indigo-100 text-indigo-700
-                                       text-[10px] font-semibold px-2 py-0.5 rounded-full">
-                        <BadgeCheck className="w-3 h-3" />
-                        Verified
-                      </span>
+                      </div>
                     )}
                   </div>
-                  {(sellerProfile.city || sellerProfile.state) && (
-                    <p className="text-xs text-gray-500 mt-0.5 flex items-center gap-1">
-                      <MapPin className="w-3 h-3" />
-                      {[sellerProfile.city, sellerProfile.state].filter(Boolean).join(", ")}
-                    </p>
-                  )}
-                  <div className="flex items-center justify-between gap-3 mt-3 pt-3 border-t border-gray-200/50">
-                    <Link
-                      href={`/shop/${sellerProfile.store_slug}`}
-                      className="text-xs text-indigo-600 hover:underline font-semibold"
-                    >
-                      View all products →
-                    </Link>
-                    <MessageArtisanButton
-                      sellerId={product.seller_id}
-                      storeName={sellerProfile.store_name}
-                      isAuthenticated={!!user}
-                      currentUserId={user?.id || null}
-                    />
+
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <Link
+                        href={`/shop/${sellerProfile.store_slug}`}
+                        className="text-base font-bold text-gray-900 hover:text-indigo-600 transition-colors truncate"
+                      >
+                        {sellerProfile.store_name}
+                      </Link>
+                      {isVerifiedActive && (
+                        <span className="inline-flex items-center gap-1 bg-indigo-600 text-white text-[10px] font-extrabold px-2 py-0.5 rounded-full shadow-2xs">
+                          <BadgeCheck className="w-3 h-3" />
+                          Verified
+                        </span>
+                      )}
+                    </div>
+                    
+                    {(sellerProfile.city || sellerProfile.state) && (
+                      <p className="text-xs text-gray-500 mt-0.5 flex items-center gap-1">
+                        <MapPin className="w-3.5 h-3.5 text-indigo-500" />
+                        {[sellerProfile.city, sellerProfile.state].filter(Boolean).join(", ")}
+                      </p>
+                    )}
                   </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-3 pt-3 border-t border-gray-100">
+                  <Link
+                    href={`/shop/${sellerProfile.store_slug}`}
+                    className="text-xs text-indigo-600 hover:text-indigo-800 font-bold hover:underline transition-colors flex items-center gap-1"
+                  >
+                    View Storefront &rarr;
+                  </Link>
+                  <MessageArtisanButton
+                    sellerId={product.seller_id}
+                    storeName={sellerProfile.store_name}
+                    isAuthenticated={!!user}
+                    currentUserId={user?.id || null}
+                  />
                 </div>
               </div>
             )}
           </div>
         </div>
+
+        {/* ── Related Products from Seller ───────────────────────────── */}
+        {sellerRelatedProducts && sellerRelatedProducts.length > 0 && (
+          <section className="mt-16 pt-10 border-t border-stone-200/80 space-y-6">
+            <div className="flex items-end justify-between">
+              <div>
+                <h2 className="text-xl sm:text-2xl font-bold font-display text-[#332A24]">
+                  Check out more from {sellerProfile?.store_name || "this seller"}
+                </h2>
+                <p className="text-xs sm:text-sm text-stone-500 mt-1">
+                  Handcrafted creations from the same seller
+                </p>
+              </div>
+              {sellerProfile?.store_slug && (
+                <Link
+                  href={`/shop/${sellerProfile.store_slug}`}
+                  className="text-xs sm:text-sm font-bold text-[#C04A28] hover:underline"
+                >
+                  View full store &rarr;
+                </Link>
+              )}
+            </div>
+
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-6 md:gap-8">
+              {sellerRelatedProducts.map((relProd: any) => (
+                <ProductCard key={relProd.id} product={relProd} />
+              ))}
+            </div>
+          </section>
+        )}
 
         {/* ── Reviews Section ──────────────────────────────────────── */}
         <ProductReviewsSection

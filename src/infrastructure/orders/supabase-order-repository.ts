@@ -28,6 +28,42 @@ export class SupabaseOrderRepository implements OrderRepository {
       }
     ) : null;
 
+    const profiles = dbOrder.profiles;
+    const buyerProfile = profiles ? (
+      Array.isArray(profiles) ? (
+        profiles[0] ? {
+          fullName: profiles[0].full_name || "Customer",
+          email: profiles[0].email || "",
+          phone: profiles[0].phone || null,
+        } : null
+      ) : {
+        fullName: profiles.full_name || "Customer",
+        email: profiles.email || "",
+        phone: profiles.phone || null,
+      }
+    ) : null;
+
+    let trackingUrl: string | null = null;
+    let trackingId: string | null = null;
+
+    if (dbOrder.tracking_url) {
+      if (dbOrder.tracking_url.includes("||")) {
+        const [url, id] = dbOrder.tracking_url.split("||");
+        trackingUrl = url || null;
+        trackingId = id || null;
+      } else if (
+        dbOrder.tracking_url.startsWith("http://") ||
+        dbOrder.tracking_url.startsWith("https://") ||
+        dbOrder.tracking_url.includes(".")
+      ) {
+        trackingUrl = dbOrder.tracking_url;
+        trackingId = null;
+      } else {
+        trackingId = dbOrder.tracking_url;
+        trackingUrl = null;
+      }
+    }
+
     return {
       id: dbOrder.id,
       buyerId: dbOrder.buyer_id,
@@ -41,7 +77,8 @@ export class SupabaseOrderRepository implements OrderRepository {
       noteToSeller: dbOrder.note_to_seller,
       addressId: dbOrder.address_id,
       checkoutSessionId: dbOrder.checkout_session_id,
-      trackingUrl: dbOrder.tracking_url,
+      trackingUrl,
+      trackingId,
       estimatedDeliveryDate: dbOrder.estimated_delivery_date
         ? new Date(dbOrder.estimated_delivery_date)
         : null,
@@ -50,6 +87,7 @@ export class SupabaseOrderRepository implements OrderRepository {
       createdAt: new Date(dbOrder.created_at),
       updatedAt: new Date(dbOrder.updated_at),
       shippingAddress,
+      buyerProfile,
       items: dbItems.map((item) => {
         const products = item.products;
         const productTitle = products ? (
@@ -164,7 +202,7 @@ export class SupabaseOrderRepository implements OrderRepository {
   async getOrderById(orderId: string): Promise<Order | null> {
     const { data: dbOrder, error: orderError } = await this.supabase
       .from("orders")
-      .select("*, addresses(*)")
+      .select("*, addresses(*), profiles:buyer_id(full_name, email, phone)")
       .eq("id", orderId)
       .single();
 
@@ -185,7 +223,7 @@ export class SupabaseOrderRepository implements OrderRepository {
   async getOrdersForBuyer(buyerId: string, options?: OrderFilterOptions): Promise<Order[]> {
     let query = this.supabase
       .from("orders")
-      .select("*, addresses(*), order_items(*, products(title, thumbnail_url), product_variants(variant_name))")
+      .select("*, addresses(*), profiles:buyer_id(full_name, email, phone), order_items(*, products(title, thumbnail_url), product_variants(variant_name))")
       .eq("buyer_id", buyerId);
 
     if (options?.status) {
@@ -228,7 +266,7 @@ export class SupabaseOrderRepository implements OrderRepository {
   async getOrdersForSeller(sellerId: string, options?: OrderFilterOptions): Promise<Order[]> {
     let query = this.supabase
       .from("orders")
-      .select("*, addresses(*), order_items(*, products(title, thumbnail_url), product_variants(variant_name))")
+      .select("*, addresses(*), profiles:buyer_id(full_name, email, phone), order_items(*, products(title, thumbnail_url), product_variants(variant_name))")
       .eq("seller_id", sellerId);
 
     if (options?.status) {
@@ -274,15 +312,29 @@ export class SupabaseOrderRepository implements OrderRepository {
     userId: string,
     previousStatus: OrderStatus | null,
     trackingUrl?: string | null,
-    estimatedDeliveryDate?: Date | null
+    estimatedDeliveryDate?: Date | null,
+    trackingId?: string | null
   ): Promise<void> {
     const updateData: any = {
       status,
       updated_at: new Date().toISOString(),
     };
 
-    if (trackingUrl !== undefined) {
-      updateData.tracking_url = trackingUrl;
+    if (trackingUrl !== undefined || trackingId !== undefined) {
+      const finalUrl = trackingUrl ?? null;
+      const finalId = trackingId ?? null;
+
+      if (finalUrl || finalId) {
+        if (finalUrl && finalId) {
+          updateData.tracking_url = `${finalUrl}||${finalId}`;
+        } else if (finalId) {
+          updateData.tracking_url = `||${finalId}`;
+        } else {
+          updateData.tracking_url = finalUrl;
+        }
+      } else {
+        updateData.tracking_url = null;
+      }
     }
     if (estimatedDeliveryDate !== undefined) {
       updateData.estimated_delivery_date = estimatedDeliveryDate
@@ -332,6 +384,16 @@ export class SupabaseOrderRepository implements OrderRepository {
 
     if (error) return false;
     return (count || 0) > 0;
+  }
+
+  async getOrdersBySessionId(sessionId: string): Promise<Order[]> {
+    const { data: dbOrders, error } = await this.supabase
+      .from("orders")
+      .select("*, addresses(*), order_items(*, products(title, thumbnail_url), product_variants(variant_name))")
+      .eq("checkout_session_id", sessionId);
+
+    if (error || !dbOrders) return [];
+    return dbOrders.map((order) => this.mapToDomain(order, order.order_items || []));
   }
 
   async getDeliveredOrdersOlderThan(days: number): Promise<Order[]> {

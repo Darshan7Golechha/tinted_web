@@ -40,6 +40,7 @@ describe("RespondToReturn UseCase", () => {
     addressId: null,
     checkoutSessionId: null,
     trackingUrl: null,
+    trackingId: null,
     estimatedDeliveryDate: null,
     cancelledAt: null,
     cancellationReason: null,
@@ -63,6 +64,7 @@ describe("RespondToReturn UseCase", () => {
       updateOrderStatus: vi.fn(),
       cancelOrder: vi.fn(),
       isSessionProcessed: vi.fn(),
+      getOrdersBySessionId: vi.fn(),
       getDeliveredOrdersOlderThan: vi.fn(),
       getExpiredUnpaidCustomOrders: vi.fn(),
     };
@@ -121,7 +123,7 @@ describe("RespondToReturn UseCase", () => {
     const input = {
       returnRequestId: "request-1",
       sellerId: "seller-1",
-      action: "cancel" as any,
+      action: "cancel" as unknown as "accept" | "dispute",
       response: "comment",
     };
 
@@ -132,14 +134,14 @@ describe("RespondToReturn UseCase", () => {
     const inputEmpty = {
       returnRequestId: "request-1",
       sellerId: "seller-1",
-      action: "accept" as any,
+      action: "accept" as const,
       response: "",
     };
 
     const inputTooLong = {
       returnRequestId: "request-1",
       sellerId: "seller-1",
-      action: "accept" as any,
+      action: "accept" as const,
       response: "a".repeat(501),
     };
 
@@ -153,7 +155,7 @@ describe("RespondToReturn UseCase", () => {
     const input = {
       returnRequestId: "request-invalid",
       sellerId: "seller-1",
-      action: "accept" as any,
+      action: "accept" as const,
       response: "valid comment",
     };
 
@@ -164,7 +166,7 @@ describe("RespondToReturn UseCase", () => {
     const input = {
       returnRequestId: "request-1",
       sellerId: "seller-different",
-      action: "accept" as any,
+      action: "accept" as const,
       response: "valid comment",
     };
 
@@ -172,13 +174,25 @@ describe("RespondToReturn UseCase", () => {
   });
 
   it("should throw ValidationError if status is not pending", async () => {
-    const completedRequest = { ...mockReturnRequest, status: "accepted" } as any;
+    const completedRequest = new ReturnRequest(
+      "request-1",
+      "order-1",
+      "buyer-1",
+      "seller-1",
+      "damaged",
+      ["img1.png"],
+      "evidence description",
+      "accepted",
+      null,
+      new Date(),
+      new Date()
+    );
     vi.mocked(returnRepository.getReturnRequestById).mockResolvedValueOnce(completedRequest);
 
     const input = {
       returnRequestId: "request-1",
       sellerId: "seller-1",
-      action: "accept" as any,
+      action: "accept" as const,
       response: "valid comment",
     };
 

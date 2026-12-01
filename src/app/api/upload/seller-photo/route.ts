@@ -3,6 +3,8 @@ import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import sharp from "sharp";
 
+export const dynamic = "force-dynamic";
+
 const MAX_BYTES = 10 * 1024 * 1024; // 10 MB
 const ALLOWED_TYPES = new Set(["image/jpeg", "image/png"]);
 
@@ -32,7 +34,7 @@ export async function POST(request: NextRequest) {
         setAll(list: any[]) {
           try {
             list.forEach(({ name, value, options }) =>
-              cookieStore.set(name, value, options as any)
+              cookieStore.set(name, value, options as Record<string, unknown>)
             );
           } catch {}
         },

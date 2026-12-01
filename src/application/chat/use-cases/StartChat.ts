@@ -28,16 +28,19 @@ export class StartChat {
       });
     }
 
-    // 3. Generate deterministic UUID
-    // Sort participant IDs alphabetically to ensure order symmetry
+    // 3. Sort participant IDs alphabetically to ensure order symmetry
     const sortedParticipants = [...participantIds].sort();
+
+    // 4. Check if chat room already exists between these participants
+    const existingBetween = await this.chatRepository.findExistingChat(sortedParticipants[0], sortedParticipants[1]);
+    if (existingBetween) {
+      return { chat: existingBetween, isNew: false };
+    }
+
     const ctxId = contextId || "";
-    // Combined string format: user1_uuid:user2_uuid:chat_type:context_uuid
     const combinedString = `${sortedParticipants[0]}:${sortedParticipants[1]}:${chatType}:${ctxId}`;
-    
     const deterministicId = this.generateDeterministicUuid(combinedString);
 
-    // 4. Check if chat already exists
     const existingChat = await this.chatRepository.getChatById(deterministicId);
     if (existingChat) {
       return { chat: existingChat, isNew: false };

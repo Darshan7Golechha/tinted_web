@@ -24,6 +24,8 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
   const sellerType = typeof params.seller_type === "string" ? params.seller_type : undefined;
   const city = typeof params.city === "string" ? params.city : undefined;
   const sort = typeof params.sort === "string" ? params.sort : "relevance";
+  const pageVal = typeof params.page === "string" ? parseInt(params.page, 10) : 1;
+  const page = isNaN(pageVal) || pageVal < 1 ? 1 : pageVal;
 
   const supabase = await createServerSupabaseClient();
   const repository = new SupabaseProductRepository(supabase);
@@ -38,7 +40,7 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
     sortBy: sort,
   };
 
-  const result = await repository.searchProducts(q, filters, 1, 20);
+  const result = await repository.searchProducts(q, filters, page, 20);
 
   return (
     <SearchContainer

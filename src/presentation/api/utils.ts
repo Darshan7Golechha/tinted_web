@@ -49,7 +49,7 @@ export function handleApiError(error: unknown): NextResponse {
       error.code,
       error.message,
       error.statusCode,
-      "details" in error ? (error as any).details : undefined,
+      "details" in (error as object) ? (error as { details?: Record<string, string[]> }).details : undefined,
     );
   }
 

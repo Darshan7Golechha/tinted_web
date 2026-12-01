@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { completeCorporateOnboarding } from "./actions";
+import { Loader2 } from "lucide-react";
 
 interface Props {
   prefillCompanyName: string;
@@ -13,26 +14,39 @@ export default function CorporateOnboardingForm({
   contactPerson,
 }: Props) {
   const [isPending, startTransition] = useTransition();
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showAddress, setShowAddress] = useState(false);
 
+  const isBusy = isPending || isSubmitting;
+
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (isBusy) return;
     setError(null);
+    setIsSubmitting(true);
     const form = e.currentTarget;
     const fd = new FormData(form);
 
     startTransition(async () => {
-      const result = await completeCorporateOnboarding({
-        company_name:          fd.get("company_name") as string,
-        gst_number:            fd.get("gst_number") as string,
-        billing_address_line1: fd.get("billing_address_line1") as string,
-        billing_address_line2: fd.get("billing_address_line2") as string,
-        billing_city:          fd.get("billing_city") as string,
-        billing_state:         fd.get("billing_state") as string,
-        billing_pincode:       fd.get("billing_pincode") as string,
-      });
-      if (result?.error) setError(result.error);
+      try {
+        const result = await completeCorporateOnboarding({
+          company_name: fd.get("company_name") as string,
+          gst_number: fd.get("gst_number") as string,
+          billing_address_line1: fd.get("billing_address_line1") as string,
+          billing_address_line2: fd.get("billing_address_line2") as string,
+          billing_city: fd.get("billing_city") as string,
+          billing_state: fd.get("billing_state") as string,
+          billing_pincode: fd.get("billing_pincode") as string,
+        });
+        if (result?.error) {
+          setError(result.error);
+          setIsSubmitting(false);
+        }
+      } catch {
+        setError("Failed to save corporate details.");
+        setIsSubmitting(false);
+      }
     });
   }
 
@@ -155,12 +169,18 @@ export default function CorporateOnboardingForm({
 
       <button
         type="submit"
-        disabled={isPending}
+        disabled={isBusy}
         className="w-full rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-medium
                    text-white hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed
-                   transition-colors"
+                   transition-colors flex items-center justify-center gap-2"
       >
-        {isPending ? "Saving…" : "Continue"}
+        {isBusy ? (
+          <>
+            <Loader2 className="w-4 h-4 animate-spin" /> Saving…
+          </>
+        ) : (
+          "Continue"
+        )}
       </button>
     </form>
   );

@@ -21,12 +21,12 @@ export default async function NewCustomRequestPage() {
     .eq("id", user.id)
     .single();
 
-  if (!profile || profile.role === "seller") {
-    redirect("/");
+  if (profile?.role === "seller") {
+    redirect("/dashboard?notice=custom_requests_for_buyers");
   }
 
   return (
-    <div className="max-w-xl mx-auto px-4 py-10">
+    <div className="max-w-3xl mx-auto px-4 py-10">
       <CustomRequestClient />
     </div>
   );

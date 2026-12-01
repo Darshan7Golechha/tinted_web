@@ -5,7 +5,7 @@ import CatalogManager from "./CatalogManager";
 export const metadata = { title: "My Catalogs | Tinted Dashboard" };
 
 export default async function CatalogPage() {
-  const supabase = (await createServerSupabaseClient()) as any;
+  const supabase = await createServerSupabaseClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 

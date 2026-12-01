@@ -1,4 +1,4 @@
-import { Navbar } from "@/presentation/components/layout/navbar";
+import { CorporateNavbar } from "@/presentation/components/layout/corporate-navbar";
 import Link from "next/link";
 
 export default function CorporateLayout({
@@ -7,8 +7,8 @@ export default function CorporateLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col min-h-screen bg-stone-50/50">
-      <Navbar />
+    <div className="flex flex-col min-h-screen bg-[#FAF7F2]">
+      <CorporateNavbar />
       <main className="flex-grow">
         {children}
       </main>

@@ -26,8 +26,57 @@ function getRatelimit(): Ratelimit | null {
   return _ratelimit;
 }
 
+function getHostFromUrlString(urlString: string | null): string | null {
+  if (!urlString) return null;
+  try {
+    const parsed = new URL(urlString);
+    return parsed.host;
+  } catch {
+    return null;
+  }
+}
+
 export async function middleware(request: NextRequest) {
   const requestId = crypto.randomUUID();
+  const pathname = request.nextUrl.pathname;
+  const method = request.method.toUpperCase();
+
+  // ── CSRF Protection for state-changing /api/* requests ──
+  if (pathname.startsWith("/api/") && !pathname.startsWith("/api/webhooks/") && !pathname.startsWith("/api/cron/")) {
+    if (["POST", "PUT", "DELETE", "PATCH"].includes(method)) {
+      const originHeader = request.headers.get("origin") || request.headers.get("referer");
+      const reqHost = request.headers.get("host") || request.nextUrl.host;
+      const originHost = getHostFromUrlString(originHeader);
+
+      const isLocal = reqHost.includes("localhost") || reqHost.includes("127.0.0.1");
+      const allowedAppDomain = process.env.NEXT_PUBLIC_APP_URL
+        ? getHostFromUrlString(process.env.NEXT_PUBLIC_APP_URL)
+        : null;
+
+      let isValid = false;
+      if (originHost && reqHost) {
+        if (originHost === reqHost) {
+          isValid = true;
+        } else if (isLocal && (originHost.includes("localhost") || originHost.includes("127.0.0.1"))) {
+          isValid = true;
+        } else if (allowedAppDomain && originHost === allowedAppDomain) {
+          isValid = true;
+        }
+      }
+
+      if (!isValid) {
+        return NextResponse.json(
+          {
+            error: {
+              code: "CSRF_FORBIDDEN",
+              message: "Cross-site request forgery protection: Invalid or missing Origin header.",
+            },
+          },
+          { status: 403, headers: { "X-Request-ID": requestId } }
+        );
+      }
+    }
+  }
 
   // ── Global rate limiting ──
   const ratelimit = getRatelimit();
@@ -78,7 +127,6 @@ export async function middleware(request: NextRequest) {
   );
 
   const { data: { user } } = await supabase.auth.getUser();
-  const pathname = request.nextUrl.pathname;
 
   // Block public admin signup — no authenticated check needed.
   if (pathname === "/signup/admin") {
@@ -164,7 +212,7 @@ export async function middleware(request: NextRequest) {
   }
 
   // ── Admin-only routes ──
-  if (pathname.startsWith("/admin")) {
+  if (pathname.startsWith("/admin") && pathname !== "/admin/login") {
     if (!user) {
       const url = request.nextUrl.clone();
       url.pathname = "/login";

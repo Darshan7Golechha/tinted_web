@@ -8,21 +8,25 @@ export interface SuggestionsResult {
 export class GetSuggestions {
   constructor(private readonly supabase: SupabaseClient) {}
 
-  async execute(query: string): Promise<SuggestionsResult> {
+  async execute(query: string, isCorporate?: boolean): Promise<SuggestionsResult> {
     if (!query || query.trim().length < 2) {
       return { products: [], stores: [] };
     }
 
     const cleanQuery = query.trim();
 
-    // 1. Fetch matching product titles
-    const { data: products } = await this.supabase
+    let productQuery = this.supabase
       .from("products")
       .select("title")
       .eq("is_published", true)
       .eq("is_archived", false)
-      .ilike("title", `%${cleanQuery}%`)
-      .limit(4);
+      .ilike("title", `%${cleanQuery}%`);
+
+    if (isCorporate !== undefined) {
+      productQuery = productQuery.eq("is_corporate", isCorporate);
+    }
+
+    const { data: products } = await productQuery.limit(4);
 
     // 2. Fetch matching store names
     const { data: stores } = await this.supabase

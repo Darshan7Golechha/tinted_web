@@ -50,8 +50,8 @@ export async function GET(request: Request) {
       target_id: l.target_id,
       notes: l.notes,
       created_at: l.created_at,
-      admin_name: (l.profiles as any)?.full_name || "System Admin",
-      admin_email: (l.profiles as any)?.email || "",
+      admin_name: (Array.isArray(l.profiles) ? l.profiles[0] : l.profiles)?.full_name || "System Admin",
+      admin_email: (Array.isArray(l.profiles) ? l.profiles[0] : l.profiles)?.email || "",
     }));
 
     return NextResponse.json({

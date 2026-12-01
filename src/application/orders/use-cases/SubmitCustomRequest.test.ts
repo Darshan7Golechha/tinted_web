@@ -130,7 +130,7 @@ describe("SubmitCustomRequest UseCase", () => {
             note: "Clean note<script></script>",
           }
         }
-      } as any,
+      },
     });
 
     expect(mockRequestRepo.createCustomRequest).toHaveBeenCalledWith(

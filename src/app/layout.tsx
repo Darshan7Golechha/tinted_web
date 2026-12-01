@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
-import { Inter, Outfit } from "next/font/google";
+import { Inter, Outfit, Playfair_Display } from "next/font/google";
+import { Suspense } from "react";
 import "./globals.css";
+import { ToastContainer } from "@/presentation/components/ui/ToastContainer";
+import { GlobalNavigationLoader } from "@/presentation/components/common/GlobalNavigationLoader";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -11,6 +14,12 @@ const inter = Inter({
 const outfit = Outfit({
   subsets: ["latin"],
   variable: "--font-outfit",
+  display: "swap",
+});
+
+const playfair = Playfair_Display({
+  subsets: ["latin"],
+  variable: "--font-serif",
   display: "swap",
 });
 
@@ -60,8 +69,12 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body className={`${inter.variable} ${outfit.variable} font-sans antialiased`}>
+      <body className={`${inter.variable} ${outfit.variable} ${playfair.variable} font-sans antialiased`}>
+        <Suspense fallback={null}>
+          <GlobalNavigationLoader />
+        </Suspense>
         {children}
+        <ToastContainer />
       </body>
     </html>
   );

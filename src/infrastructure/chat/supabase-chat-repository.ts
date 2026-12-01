@@ -25,7 +25,7 @@ export class SupabaseChatRepository implements ChatRepository {
       throw new Error(`Failed to create chat: ${error?.message || "Unknown error"}`);
     }
 
-    const chatData = data as any;
+    const chatData = data as Record<string, any>;
 
     return {
       id: chatData.id,
@@ -172,7 +172,7 @@ export class SupabaseChatRepository implements ChatRepository {
   async sendMessage(
     chatId: string,
     senderId: string,
-    messageType: "text" | "image" | "video" | "pdf",
+    messageType: Message["messageType"],
     content: string,
     fileUrl: string | null
   ): Promise<Message> {
@@ -322,26 +322,36 @@ export class SupabaseChatRepository implements ChatRepository {
         budgetMin: reqData.budget_min ? parseFloat(reqData.budget_min) : null,
         budgetMax: reqData.budget_max ? parseFloat(reqData.budget_max) : null,
         deadline: reqData.deadline ? new Date(reqData.deadline) : null,
+        status: reqData.status || "open",
         createdAt: new Date(reqData.created_at),
       };
     }
 
-    // Try bulk_enquiries
-    const { data: enqData } = await this.supabase
-      .from("bulk_enquiries")
-      .select("*")
+    // Try bulk_requests
+    const { data: bulkData } = await this.supabase
+      .from("bulk_requests")
+      .select("*, products(id, title, thumbnail_url)")
       .eq("id", contextId)
       .maybeSingle();
 
-    if (enqData) {
+    if (bulkData) {
       return {
-        id: enqData.id,
-        type: "bulk_enquiry",
-        category: enqData.category,
-        quantity: enqData.quantity,
-        budgetPerUnit: enqData.budget_per_unit ? parseFloat(enqData.budget_per_unit) : null,
-        deadline: enqData.deadline ? new Date(enqData.deadline) : null,
-        createdAt: new Date(enqData.created_at),
+        id: bulkData.id,
+        type: "bulk_request",
+        title: bulkData.products?.title ? `Bulk Order Request: ${bulkData.products.title}` : "Bulk Order Request",
+        quantity: bulkData.quantity,
+        budgetPerUnit: bulkData.target_budget ? parseFloat(bulkData.target_budget) : null,
+        status: bulkData.status,
+        deadline: bulkData.required_delivery_date ? new Date(bulkData.required_delivery_date) : null,
+        createdAt: new Date(bulkData.created_at),
+        productId: bulkData.product_id,
+        productTitle: bulkData.products?.title || "Product",
+        productThumbnailUrl: bulkData.products?.thumbnail_url || null,
+        customizationDetails: bulkData.customization_details,
+        targetBudget: bulkData.target_budget ? parseFloat(bulkData.target_budget) : null,
+        deliveryLocation: bulkData.delivery_location,
+        additionalRequirements: bulkData.additional_requirements || null,
+        requiredDeliveryDate: bulkData.required_delivery_date ? new Date(bulkData.required_delivery_date) : undefined,
       };
     }
 
@@ -363,5 +373,28 @@ export class SupabaseChatRepository implements ChatRepository {
     }
 
     return null;
+  }
+
+  async findExistingChat(user1Id: string, user2Id: string): Promise<Chat | null> {
+    const { data: user1Chats } = await this.supabase
+      .from("chat_participants")
+      .select("chat_id")
+      .eq("user_id", user1Id);
+
+    if (!user1Chats || user1Chats.length === 0) return null;
+
+    const chatIds = user1Chats.map((c) => c.chat_id);
+
+    const { data: commonChat } = await this.supabase
+      .from("chat_participants")
+      .select("chat_id")
+      .eq("user_id", user2Id)
+      .in("chat_id", chatIds)
+      .limit(1)
+      .maybeSingle();
+
+    if (!commonChat) return null;
+
+    return this.getChatById(commonChat.chat_id);
   }
 }

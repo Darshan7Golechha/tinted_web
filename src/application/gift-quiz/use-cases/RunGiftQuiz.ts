@@ -14,42 +14,31 @@ export class RunGiftQuiz {
     products: Product[];
     query_used: QuizSearchQuery;
   }> {
-    // 1. Interpret answers using Gemini or Fallback
+    // 1. Interpret answers
     const result = await this.interpreter.interpretAnswers(answers);
     const sq = result.search_query;
 
-    // Combine occasion tags and preference/tags
-    const tagsToFilter = [...(sq.occasion_tags || []), ...(sq.tags || [])];
+    // Step 1: Category + Price filter
     const filters: any = {
       category: sq.category || undefined,
-      occasion_tags: tagsToFilter.length > 0 ? tagsToFilter : undefined,
-      minPrice: sq.min_price,
-      maxPrice: sq.max_price,
-      sortBy: sq.sort_by,
+      minPrice: sq.min_price > 0 ? sq.min_price : undefined,
+      maxPrice: sq.max_price < 100000 ? sq.max_price : undefined,
+      sortBy: sq.sort_by || "newest",
     };
 
-    // 2. Attempt Step 1: Strict matching
-    let searchRes = await this.productRepository.searchProducts(undefined, filters, 1, 10);
+    let searchRes = await this.productRepository.searchProducts(undefined, filters, 1, 12);
     let products = searchRes.products;
 
-    // 3. Fallback Step 2: Relax category if no products found and category was defined
+    // Step 2: Relax category if no products found
     if (products.length === 0 && filters.category) {
-      const relaxedFilters = { ...filters, category: undefined };
-      searchRes = await this.productRepository.searchProducts(undefined, relaxedFilters, 1, 10);
+      const relaxedCategoryFilters = { ...filters, category: undefined };
+      searchRes = await this.productRepository.searchProducts(undefined, relaxedCategoryFilters, 1, 12);
       products = searchRes.products;
     }
 
-    // 4. Fallback Step 3: Relax occasion tags if still no products found
-    if (products.length === 0 && filters.occasion_tags) {
-      const relaxedFilters = { ...filters, category: undefined, occasion_tags: undefined };
-      searchRes = await this.productRepository.searchProducts(undefined, relaxedFilters, 1, 10);
-      products = searchRes.products;
-    }
-
-    // 5. Fallback Step 4: Complete budget fallback if still no products
+    // Step 3: Complete fallback to all published products if budget has no matches
     if (products.length === 0) {
-      const budgetFilters = { minPrice: sq.min_price, maxPrice: sq.max_price };
-      searchRes = await this.productRepository.searchProducts(undefined, budgetFilters, 1, 10);
+      searchRes = await this.productRepository.searchProducts(undefined, { sortBy: "newest" }, 1, 12);
       products = searchRes.products;
     }
 

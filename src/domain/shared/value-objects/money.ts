@@ -21,8 +21,8 @@ export class Money {
         amount: ["Must be <= 999999"],
       });
     }
-    // Check max 2 decimal places
-    if (Math.round(amount * 100) !== amount * 100) {
+    // Check max 2 decimal places with floating point tolerance
+    if (Math.abs(Math.round(amount * 100) - amount * 100) > 1e-6) {
       throw new ValidationError("Amount cannot have more than 2 decimal places.", {
         amount: ["Max 2 decimal places"],
       });

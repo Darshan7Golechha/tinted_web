@@ -38,7 +38,7 @@ export function SellerOnboardingForm({ onSubmit }: SellerOnboardingFormProps) {
 
   const nextStep = async () => {
     const fields = getFieldsForStep(currentStep);
-    const isValid = await trigger(fields as any);
+    const isValid = await trigger(fields as (keyof SellerOnboardingInput)[]);
     if (isValid) {
       setCurrentStep((prev) => Math.min(prev + 1, steps.length - 1));
     }

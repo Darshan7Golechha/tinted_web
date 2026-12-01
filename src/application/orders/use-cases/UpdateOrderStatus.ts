@@ -8,6 +8,7 @@ export interface UpdateOrderStatusInput {
   userId: string;
   userRole: "buyer" | "seller" | "admin";
   trackingUrl?: string | null;
+  trackingId?: string | null;
   estimatedDeliveryDate?: Date | null;
 }
 
@@ -21,6 +22,7 @@ export class UpdateOrderStatus {
       userId,
       userRole,
       trackingUrl,
+      trackingId,
       estimatedDeliveryDate,
     } = input;
 
@@ -47,8 +49,8 @@ export class UpdateOrderStatus {
       if (userRole === "seller") isValid = true;
     } else if (currentStatus === "processing" && requestedStatus === "shipped") {
       if (userRole === "seller") {
-        if (!trackingUrl) {
-          throw new ValidationError("Tracking URL is required to ship the order.");
+        if (!trackingId && !trackingUrl) {
+          throw new ValidationError("Tracking ID or Tracking URL is required to ship the order.");
         }
         isValid = true;
       }
@@ -90,7 +92,8 @@ export class UpdateOrderStatus {
       userId,
       currentStatus,
       trackingUrl,
-      estimatedDeliveryDate
+      estimatedDeliveryDate,
+      trackingId
     );
 
     // Stub: Send notification to the other party

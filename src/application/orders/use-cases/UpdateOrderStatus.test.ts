@@ -22,6 +22,7 @@ describe("UpdateOrderStatus UseCase", () => {
     addressId: "address-1",
     checkoutSessionId: "session-1",
     trackingUrl: null,
+    trackingId: null,
     estimatedDeliveryDate: null,
     cancelledAt: null,
     cancellationReason: null,
@@ -38,6 +39,7 @@ describe("UpdateOrderStatus UseCase", () => {
       updateOrderStatus: vi.fn(),
       cancelOrder: vi.fn(),
       isSessionProcessed: vi.fn(),
+      getOrdersBySessionId: vi.fn(),
       getDeliveredOrdersOlderThan: vi.fn(),
       getExpiredUnpaidCustomOrders: vi.fn(),
     };
@@ -86,11 +88,12 @@ describe("UpdateOrderStatus UseCase", () => {
       "seller-1",
       "paid",
       undefined,
+      undefined,
       undefined
     );
   });
 
-  it("should enforce tracking URL when transitioning to shipped", async () => {
+  it("should enforce tracking URL or ID when transitioning to shipped", async () => {
     const processingOrder = { ...mockOrder, status: "processing" as const };
     vi.mocked(mockOrderRepo.getOrderById).mockResolvedValue(processingOrder);
 
@@ -122,6 +125,7 @@ describe("UpdateOrderStatus UseCase", () => {
       "seller-1",
       "processing",
       "https://track.url",
+      undefined,
       undefined
     );
   });
@@ -142,6 +146,7 @@ describe("UpdateOrderStatus UseCase", () => {
       "delivered",
       "buyer-1",
       "shipped",
+      undefined,
       undefined,
       undefined
     );

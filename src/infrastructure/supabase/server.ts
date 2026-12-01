@@ -14,10 +14,10 @@ export async function createServerSupabaseClient(): Promise<SupabaseClient<Datab
         getAll() {
           return cookieStore.getAll();
         },
-        setAll(cookiesToSet: { name: string; value: string; options?: any }[]) {
+        setAll(cookiesToSet: { name: string; value: string; options?: unknown }[]) {
           try {
             cookiesToSet.forEach(({ name, value, options }) => {
-              cookieStore.set(name, value, options as any);
+              cookieStore.set(name, value, options as Record<string, unknown>);
             });
           } catch {
             // The `setAll` method was called from a Server Component.
@@ -26,7 +26,7 @@ export async function createServerSupabaseClient(): Promise<SupabaseClient<Datab
         },
       },
     },
-  ) as any;
+  ) as unknown as SupabaseClient<Database>;
 }
 
 export async function createAdminSupabaseClient(): Promise<SupabaseClient<Database>> {
@@ -41,5 +41,5 @@ export async function createAdminSupabaseClient(): Promise<SupabaseClient<Databa
         setAll() {},
       },
     },
-  ) as any;
+  ) as unknown as SupabaseClient<Database>;
 }

@@ -7,10 +7,13 @@ import Image from "next/image";
 
 export default function BuyerOnboardingForm({ prefillName }: { prefillName: string }) {
   const [isPending, startTransition] = useTransition();
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+
+  const isBusy = isPending || isSubmitting;
 
   async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -33,14 +36,24 @@ export default function BuyerOnboardingForm({ prefillName }: { prefillName: stri
 
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (isBusy) return;
     setError(null);
+    setIsSubmitting(true);
     const fd = new FormData(e.currentTarget);
     startTransition(async () => {
-      const result = await completeBuyerOnboarding({
-        full_name: fd.get("full_name") as string,
-        avatar_url: avatarUrl ?? undefined,
-      });
-      if (result?.error) setError(result.error);
+      try {
+        const result = await completeBuyerOnboarding({
+          full_name: fd.get("full_name") as string,
+          avatar_url: avatarUrl ?? undefined,
+        });
+        if (result?.error) {
+          setError(result.error);
+          setIsSubmitting(false);
+        }
+      } catch {
+        setError("Failed to save profile.");
+        setIsSubmitting(false);
+      }
     });
   }
 
@@ -110,12 +123,18 @@ export default function BuyerOnboardingForm({ prefillName }: { prefillName: stri
 
       <button
         type="submit"
-        disabled={isPending || uploading}
+        disabled={isBusy || uploading}
         className="w-full rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold
                    text-white hover:bg-indigo-700 disabled:opacity-50
-                   disabled:cursor-not-allowed transition-colors"
+                   disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2"
       >
-        {isPending ? "Saving…" : "Continue to Tinted"}
+        {isBusy ? (
+          <>
+            <Loader2 className="w-4 h-4 animate-spin" /> Saving…
+          </>
+        ) : (
+          "Continue to Tinted"
+        )}
       </button>
     </form>
   );

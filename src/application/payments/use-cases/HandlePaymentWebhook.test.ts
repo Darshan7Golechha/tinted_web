@@ -61,6 +61,7 @@ describe("HandlePaymentWebhook UseCase", () => {
     addressId: "address-1",
     checkoutSessionId: "session-1",
     trackingUrl: null,
+    trackingId: null,
     estimatedDeliveryDate: null,
     cancelledAt: null,
     cancellationReason: null,
@@ -84,7 +85,7 @@ describe("HandlePaymentWebhook UseCase", () => {
     };
 
     mockLedgerRepo = {
-      append: vi.fn().mockResolvedValue({} as any),
+      append: vi.fn().mockResolvedValue({} as unknown as import("@/domain/payments/entities/LedgerEntry").LedgerEntry),
       getEntriesForOrder: vi.fn(),
       getEntriesForSeller: vi.fn(),
       getRunningBalance: vi.fn(),
@@ -103,6 +104,7 @@ describe("HandlePaymentWebhook UseCase", () => {
       updateOrderStatus: vi.fn(),
       cancelOrder: vi.fn(),
       isSessionProcessed: vi.fn(),
+      getOrdersBySessionId: vi.fn(),
       getDeliveredOrdersOlderThan: vi.fn(),
       getExpiredUnpaidCustomOrders: vi.fn(),
     };

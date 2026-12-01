@@ -74,7 +74,11 @@ export default function AdminTeamPage() {
 
   const handleCopy = () => {
     if (!inviteLink) return;
-    navigator.clipboard.writeText(inviteLink);
+    if (typeof navigator !== "undefined" && navigator.clipboard) {
+      navigator.clipboard.writeText(inviteLink).catch((err) => {
+        console.warn("Failed to copy invite link:", err);
+      });
+    }
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };

@@ -13,7 +13,7 @@ export class NotificationDispatchService {
   ) {}
 
   /**
-   * Dispatch a notification to in-app (database) and email channels.
+   * Dispatch a notification to in-app (database) and email channels via Resend.
    */
   async dispatch(
     userId: string,
@@ -37,31 +37,72 @@ export class NotificationDispatchService {
     try {
       const { data: profile } = await this.supabase
         .from("profiles")
-        .select("email")
+        .select("email, full_name")
         .eq("id", userId)
         .single();
 
       if (profile?.email) {
-        const subject = `Tinted: ${title}`;
+        const siteUrl =
+          process.env.NEXT_PUBLIC_SITE_URL ||
+          process.env.NEXT_PUBLIC_APP_URL ||
+          "http://localhost:3000";
+
+        const subject = `Tinted: ${title.replace(/[\u{1F600}-\u{1F64F}\u{1F300}-\u{1F5FF}\u{1F680}-\u{1F6FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/gu, "").trim() || title}`;
+
+        const fullLink = link ? (link.startsWith("http") ? link : `${siteUrl}${link}`) : null;
+
         const html = `
-          <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; border: 1px solid #f1f5f9; border-radius: 16px; background-color: #ffffff;">
-            <h2 style="color: #4f46e5; border-bottom: 1px solid #f1f5f9; padding-bottom: 12px; margin-top: 0; font-family: system-ui, sans-serif;">${title}</h2>
-            <p style="color: #334155; font-size: 15px; line-height: 1.6; margin: 20px 0;">${body}</p>
-            ${
-              link
-                ? `<div style="margin-top: 28px; text-align: center;">
-                    <a href="${process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"}${link}" 
-                       style="background-color: #4f46e5; color: #ffffff; padding: 12px 24px; text-decoration: none; border-radius: 12px; font-weight: 600; font-size: 14px; display: inline-block; transition: background-color 0.2s;">
-                      View Details
-                    </a>
-                   </div>`
-                : ""
-            }
-            <hr style="border: 0; border-top: 1px solid #f1f5f9; margin-top: 40px;" />
-            <p style="color: #94a3b8; font-size: 11px; text-align: center; margin-bottom: 0;">
-              You received this notification because you are a registered user of Tinted.
-            </p>
-          </div>
+          <!DOCTYPE html>
+          <html>
+          <head>
+            <meta charset="utf-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1.0">
+            <title>${title}</title>
+          </head>
+          <body style="margin: 0; padding: 0; background-color: #f8fafc; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
+            <div style="max-width: 600px; margin: 32px auto; background-color: #ffffff; border-radius: 16px; border: 1px solid #e2e8f0; overflow: hidden; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);">
+              
+              <!-- Brand Header -->
+              <div style="background-color: #4f46e5; padding: 24px; text-align: center;">
+                <h1 style="color: #ffffff; margin: 0; font-size: 24px; font-weight: 700; letter-spacing: -0.5px;">Tinted</h1>
+                <p style="color: #c7d2fe; margin: 4px 0 0 0; font-size: 13px;">Handmade & Artisan Marketplace</p>
+              </div>
+
+              <!-- Main Body -->
+              <div style="padding: 32px 24px;">
+                <h2 style="color: #0f172a; margin: 0 0 16px 0; font-size: 20px; font-weight: 600; line-height: 1.3;">
+                  ${title}
+                </h2>
+                
+                <p style="color: #334155; font-size: 15px; line-height: 1.6; margin: 0 0 24px 0;">
+                  ${body}
+                </p>
+
+                ${
+                  fullLink
+                    ? `<div style="margin: 28px 0; text-align: center;">
+                        <a href="${fullLink}" 
+                           style="background-color: #4f46e5; color: #ffffff; padding: 12px 28px; text-decoration: none; border-radius: 10px; font-weight: 600; font-size: 14px; display: inline-block; box-shadow: 0 2px 4px rgba(79, 70, 229, 0.25);">
+                          View Details
+                        </a>
+                       </div>`
+                    : ""
+                }
+              </div>
+
+              <!-- Footer -->
+              <div style="background-color: #f8fafc; padding: 20px 24px; border-top: 1px solid #f1f5f9; text-align: center;">
+                <p style="color: #64748b; font-size: 12px; margin: 0 0 8px 0;">
+                  Sent via Tinted Notification System
+                </p>
+                <p style="color: #94a3b8; font-size: 11px; margin: 0;">
+                  You received this notification because you are a registered user on <a href="${siteUrl}" style="color: #6366f1; text-decoration: none;">Tinted Marketplace</a>.
+                </p>
+              </div>
+
+            </div>
+          </body>
+          </html>
         `;
 
         await this.emailService.sendEmail(profile.email, subject, html);
@@ -73,3 +114,4 @@ export class NotificationDispatchService {
     return notification;
   }
 }
+

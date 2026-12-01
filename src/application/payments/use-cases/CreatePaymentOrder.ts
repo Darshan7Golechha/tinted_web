@@ -3,6 +3,7 @@ import { CheckoutSessionRepository } from "@/domain/cart/repositories/checkout-s
 import { Payment } from "@/domain/payments/entities/Payment";
 import { ValidationError, NotFoundError } from "@/domain/shared/errors";
 import { createRazorpayOrder } from "@/infrastructure/payments/razorpay-client";
+import { Money } from "@/domain/shared/value-objects/money";
 
 export interface CreatePaymentOrderInput {
   checkoutSessionId: string;
@@ -63,12 +64,13 @@ export class CreatePaymentOrder {
       throw new ValidationError("Invalid checkout session: empty cart snapshot.");
     }
 
-    let computedTotal = 0;
+    let computedTotalMoney = Money.fromINR(0);
     for (const group of snapshot.sellerGroups) {
-      computedTotal += group.total;
+      computedTotalMoney = computedTotalMoney.add(Money.fromINR(group.total));
     }
 
-    if (Math.abs(computedTotal - session.totalAmount) > 0.01) {
+    const sessionTotalMoney = Money.fromINR(session.totalAmount);
+    if (!computedTotalMoney.equals(sessionTotalMoney)) {
       throw new ValidationError(
         "Price mismatch detected. Cart total does not match session total. Please restart checkout."
       );
@@ -79,7 +81,7 @@ export class CreatePaymentOrder {
     const remainingSecs = Math.floor(remainingMs / 1000);
 
     // Convert to paise (integer)
-    const amountPaise = Math.round(computedTotal * 100);
+    const amountPaise = computedTotalMoney.paise;
 
     // 5. Create Razorpay order with expiry synced to checkout session
     const razorpayOrder = await createRazorpayOrder(

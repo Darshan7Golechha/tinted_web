@@ -7,6 +7,9 @@ import { SupabaseOrderRepository } from "@/infrastructure/orders/supabase-order-
 import { SupabaseCartRepository } from "@/infrastructure/cart/supabase-cart-repository";
 import { HandlePaymentWebhook } from "@/application/payments/use-cases/HandlePaymentWebhook";
 import { verifyWebhookSignature } from "@/infrastructure/payments/razorpay-client";
+import { SupabaseNotificationRepository } from "@/infrastructure/notifications/supabase-notification-repository";
+import { ResendEmailService } from "@/infrastructure/notifications/email/ResendEmailService";
+import { NotificationDispatchService } from "@/domain/notifications/services/NotificationDispatchService";
 
 /**
  * Razorpay Webhook Handler
@@ -81,12 +84,21 @@ export async function POST(request: Request) {
   const orderRepository = new SupabaseOrderRepository(supabase);
   const cartRepository = new SupabaseCartRepository(supabase);
 
+  const notificationRepo = new SupabaseNotificationRepository(supabase);
+  const emailService = new ResendEmailService();
+  const dispatchService = new NotificationDispatchService(
+    notificationRepo,
+    emailService,
+    supabase
+  );
+
   const handler = new HandlePaymentWebhook(
     paymentRepository,
     ledgerRepository,
     checkoutSessionRepository,
     orderRepository,
-    cartRepository
+    cartRepository,
+    dispatchService
   );
 
   // 4. Process the webhook — always return 200 to Razorpay

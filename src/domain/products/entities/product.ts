@@ -1,25 +1,7 @@
 import { z } from "zod";
+import { PRODUCT_CATEGORIES } from "@/domain/shared/constants";
 
-export const ALLOWED_PRODUCT_CATEGORIES = [
-  "Apparel",
-  "Jewelry",
-  "Home Decor",
-  "Art & Collectibles",
-  "Bath & Beauty",
-  "Toys & Games",
-  "Bags & Purses",
-  "Accessories",
-  "Craft Supplies",
-  "Stationery",
-  "Pet Supplies",
-  "Electronics Accessories",
-  "Books & Music",
-  "Shoes",
-  "Weddings",
-  "Party Supplies",
-  "Vintage",
-  "Other",
-] as const;
+export const ALLOWED_PRODUCT_CATEGORIES = PRODUCT_CATEGORIES;
 
 export const ALLOWED_OCCASION_TAGS = [
   "Birthday",
@@ -55,7 +37,7 @@ export const ProductVariantSchema = z.object({
 export const ProductImageSchema = z.object({
   id: z.string().uuid().optional(),
   product_id: z.string().uuid().optional(),
-  image_url: z.string().url(),
+  image_url: z.string().min(1, "Image URL is required"),
   sort_order: z.number().default(0),
 });
 
@@ -65,10 +47,10 @@ export const CreateProductInputBaseSchema = z.object({
   price: z.number().positive("Price must be greater than 0"),
   discounted_price: z.number().optional().nullable(),
   product_type: ProductTypeEnum.default("direct"),
-  category: z.enum(ALLOWED_PRODUCT_CATEGORIES),
-  occasion_tags: z.array(z.enum(ALLOWED_OCCASION_TAGS)).max(15).default([]),
-  video_url: z.string().url().optional().nullable(),
-  thumbnail_url: z.string().url().optional().nullable(),
+  category: z.string().min(1, "Category is required"),
+  occasion_tags: z.array(z.string()).max(15).default([]),
+  video_url: z.string().optional().nullable(),
+  thumbnail_url: z.string().optional().nullable(),
   delivery_estimate: z.string().max(200).optional().nullable(),
   shipping_cost: z.number().min(0).default(0),
   moq: z.number().min(1).max(10000).default(1),
@@ -76,6 +58,10 @@ export const CreateProductInputBaseSchema = z.object({
   gift_wrap_price: z.number().min(0).optional().nullable(),
   personalisation_instructions: z.string().max(500).optional().nullable(),
   accepts_branding: z.boolean().default(false),
+  accepts_bulk_orders: z.boolean().default(false).optional(),
+  min_bulk_quantity: z.number().min(1).default(10).optional().nullable(),
+  bulk_pricing_note: z.string().max(1000).optional().nullable(),
+  production_lead_time_days: z.number().min(1).default(7).optional().nullable(),
   is_corporate: z.boolean().default(false).optional(),
   corporate_category: z.string().optional().nullable(),
   is_published: z.boolean().optional(),
@@ -113,6 +99,12 @@ export interface Product extends Omit<CreateProductInput, "variants" | "images">
   updated_at: Date;
   variants?: ProductVariant[];
   images?: ProductImage[];
+  product_images?: ProductImage[];
   is_corporate?: boolean;
   corporate_category?: string | null;
+  seller_is_verified?: boolean;
+  avg_rating?: number;
+  rating?: number;
+  review_count?: number;
+  total_reviews?: number;
 }

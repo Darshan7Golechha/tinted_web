@@ -3,13 +3,20 @@ import { GenerateGSTInvoice } from "./GenerateGSTInvoice";
 import { GetInvoiceDownloadUrl } from "./GetInvoiceDownloadUrl";
 
 // Mock DB State
-const mockDb = {
-  order: null as any,
-  orderItems: null as any,
-  corporateProfile: null as any,
-  sellerProfile: null as any,
-  sellerKyc: null as any,
-  profile: null as any,
+const mockDb: {
+  order: Record<string, any> | null;
+  orderItems: Record<string, any>[] | null;
+  corporateProfile: Record<string, any> | null;
+  sellerProfile: Record<string, any> | null;
+  sellerKyc: Record<string, any> | null;
+  profile: Record<string, any> | null;
+} = {
+  order: null,
+  orderItems: null,
+  corporateProfile: null,
+  sellerProfile: null,
+  sellerKyc: null,
+  profile: null,
 };
 
 // Table-aware Supabase Client Mock

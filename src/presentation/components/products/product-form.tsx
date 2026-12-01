@@ -14,6 +14,7 @@ import {
   ALLOWED_PRODUCT_CATEGORIES,
   ALLOWED_OCCASION_TAGS,
   Product,
+  ProductType,
 } from "@/domain/products/entities/product";
 import {
   UploadCloud, Plus, Trash2, Loader2, X,
@@ -242,14 +243,14 @@ export function ProductForm({ initialData }: ProductFormProps) {
 
   // ── Variants ─────────────────────────────────────────────────────────────────
   const [variantType, setVariantType] = useState<string>(
-    (initialData?.variants?.[0] as any)?.variant_type ?? ""
+    initialData?.variants?.[0]?.variant_type ?? ""
   );
   const [variants, setVariants] = useState<Variant[]>(
-    initialData?.variants?.map((v: any, i: number) => ({
+    initialData?.variants?.map((v, i: number) => ({
       id: v.id,
       variant_name: v.variant_name,
       price_modifier: v.price_modifier ?? 0,
-      stock_status: v.stock_status ?? "in_stock",
+      stock_status: (v.stock_status as "in_stock" | "out_of_stock") ?? "in_stock",
       sort_order: i,
     })) ?? []
   );
@@ -313,6 +314,10 @@ export function ProductForm({ initialData }: ProductFormProps) {
     gift_wrap_available:         initialData?.gift_wrap_available ?? false,
     gift_wrap_price:             initialData?.gift_wrap_price?.toString() ?? "0",
     accepts_branding:            initialData?.accepts_branding ?? false,
+    accepts_bulk_orders:         initialData?.accepts_bulk_orders ?? false,
+    min_bulk_quantity:           initialData?.min_bulk_quantity?.toString() ?? "10",
+    bulk_pricing_note:           initialData?.bulk_pricing_note ?? "",
+    production_lead_time_days:   initialData?.production_lead_time_days?.toString() ?? "7",
   });
 
   const [isCorporate, setIsCorporate] = useState(initialData?.is_corporate ?? false);
@@ -337,8 +342,8 @@ export function ProductForm({ initialData }: ProductFormProps) {
       description:                  formData.description,
       price:                        parseFloat(formData.price),
       discounted_price:             formData.discounted_price ? parseFloat(formData.discounted_price) : undefined,
-      category:                     formData.category as any,
-      product_type:                 formData.product_type as any,
+      category:                     formData.category,
+      product_type:                 formData.product_type as ProductType,
       moq:                          parseInt(formData.moq) || 1,
       shipping_cost:                parseFloat(formData.shipping_cost) || 0,
       delivery_estimate:            formData.delivery_estimate || undefined,
@@ -348,11 +353,15 @@ export function ProductForm({ initialData }: ProductFormProps) {
                                       ? parseFloat(formData.gift_wrap_price) || 0
                                       : 0,
       accepts_branding:             formData.accepts_branding,
+      accepts_bulk_orders:          formData.accepts_bulk_orders,
+      min_bulk_quantity:            formData.accepts_bulk_orders ? parseInt(formData.min_bulk_quantity) || 10 : 10,
+      bulk_pricing_note:            formData.accepts_bulk_orders ? formData.bulk_pricing_note || null : null,
+      production_lead_time_days:    formData.accepts_bulk_orders ? parseInt(formData.production_lead_time_days) || 7 : 7,
       is_corporate:                 isCorporate,
       corporate_category:           isCorporate && corporateCategory ? corporateCategory : null,
       images:                       productImages,
       video_url:                    videoUrl ?? undefined,
-      occasion_tags:                occasionTags as any,
+      occasion_tags:                occasionTags,
       is_published:                 true,
       variants:                     variants.map((v, i) => ({
                                       ...v,
@@ -429,7 +438,7 @@ export function ProductForm({ initialData }: ProductFormProps) {
               className="mt-1 flex h-11 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm
                          focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20"
               value={formData.category}
-              onChange={(e) => setFormData({ ...formData, category: e.target.value as any })}
+              onChange={(e) => setFormData({ ...formData, category: e.target.value })}
             >
               {ALLOWED_PRODUCT_CATEGORIES.map((cat) => (
                 <option key={cat} value={cat}>{cat}</option>
@@ -444,7 +453,7 @@ export function ProductForm({ initialData }: ProductFormProps) {
               className="mt-1 flex h-11 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm
                          focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20"
               value={formData.product_type}
-              onChange={(e) => setFormData({ ...formData, product_type: e.target.value as any })}
+              onChange={(e) => setFormData({ ...formData, product_type: e.target.value as ProductType })}
             >
               <option value="direct">Direct (Ready to ship)</option>
               <option value="custom">Custom (Personalised)</option>
@@ -882,6 +891,76 @@ export function ProductForm({ initialData }: ProductFormProps) {
                 <option value="Festive Bundles">Festive Bundles</option>
                 <option value="Executive Gifts">Executive Gifts</option>
               </select>
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* ── Section 7: Bulk Order Settings ───────────────────────────────── */}
+      <section className="space-y-5">
+        <h3 className="text-base font-semibold text-gray-900 border-b pb-2">Bulk Orders & Quotes</h3>
+        
+        <div className="flex items-start gap-3">
+          <input
+            type="checkbox"
+            id="accepts_bulk_orders"
+            checked={formData.accepts_bulk_orders}
+            onChange={(e) => setFormData({ ...formData, accepts_bulk_orders: e.target.checked })}
+            className="mt-0.5 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
+          />
+          <div className="flex-grow">
+            <label htmlFor="accepts_bulk_orders" className="text-sm font-medium text-gray-700 cursor-pointer">
+              Accept Bulk Orders for this product
+            </label>
+            <p className="text-xs text-gray-400 mt-0.5">
+              Enables the "Request Bulk Quote" CTA on the product detail page, allowing buyers to negotiate custom quotes with you.
+            </p>
+          </div>
+        </div>
+
+        {formData.accepts_bulk_orders && (
+          <div className="space-y-4 pt-2 animate-in fade-in slide-in-from-top-1 duration-200">
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label htmlFor="min_bulk_quantity">Minimum Bulk Quantity</Label>
+                <Input
+                  id="min_bulk_quantity"
+                  type="number"
+                  min="1"
+                  placeholder="10"
+                  value={formData.min_bulk_quantity}
+                  onChange={(e) => setFormData({ ...formData, min_bulk_quantity: e.target.value })}
+                  className="mt-1"
+                />
+              </div>
+
+              <div>
+                <Label htmlFor="production_lead_time_days">Est. Production Lead Time (Days)</Label>
+                <Input
+                  id="production_lead_time_days"
+                  type="number"
+                  min="1"
+                  placeholder="7"
+                  value={formData.production_lead_time_days}
+                  onChange={(e) => setFormData({ ...formData, production_lead_time_days: e.target.value })}
+                  className="mt-1"
+                />
+              </div>
+            </div>
+
+            <div>
+              <Label htmlFor="bulk_pricing_note">
+                Bulk / Tiered Pricing Note <span className="text-gray-400 font-normal">(optional)</span>
+              </Label>
+              <textarea
+                id="bulk_pricing_note"
+                rows={2}
+                maxLength={500}
+                placeholder="e.g. 10% off for 50+ units, custom packaging included for orders over 100 units..."
+                className="mt-1 flex w-full rounded-lg border border-input bg-background px-4 py-2.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 resize-none"
+                value={formData.bulk_pricing_note}
+                onChange={(e) => setFormData({ ...formData, bulk_pricing_note: e.target.value })}
+              />
             </div>
           </div>
         )}

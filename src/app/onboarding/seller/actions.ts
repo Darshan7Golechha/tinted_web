@@ -23,12 +23,19 @@ const SpecializationSchema = z.object({
     .min(1, "Select at least one specialisation."),
 });
 
+const DocumentSchema = z.object({
+  document_type: z.enum(["id_proof", "address_proof", "gst_certificate", "company_reg"]),
+  file_url: z.string().url(),
+  file_name: z.string().min(1),
+});
+
 const KYCSchema = z.object({
   pan:               z.string().regex(/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/, "Invalid PAN format."),
   bank_account_no:   z.string().min(9, "Invalid account number.").max(18),
   bank_ifsc:         z.string().regex(/^[A-Z]{4}0[A-Z0-9]{6}$/, "Invalid IFSC code."),
   bank_account_name: z.string().min(2, "Account name is required."),
   gst_number:        z.string().optional().or(z.literal("")),
+  documents:         z.array(DocumentSchema).optional(),
 });
 
 // ─── Slug utility ────────────────────────────────────────────────────────────
@@ -185,12 +192,34 @@ export async function saveSellerStep3(
       bank_ifsc:               parsed.data.bank_ifsc.toUpperCase(),
       bank_account_name:       parsed.data.bank_account_name,
       gst_number:              parsed.data.gst_number || null,
+      rejection_reason:        null,
+      reviewed_at:             null,
+      reviewed_by:             null,
       submitted_at:            new Date().toISOString(),
     });
 
   if (kycError) {
     console.error("[SellerStep3] seller_kyc error:", kycError.message);
     return { error: "Failed to save KYC details. Please try again." };
+  }
+
+  // Insert uploaded documents into seller_documents if present
+  if (parsed.data.documents && parsed.data.documents.length > 0) {
+    const docRows = parsed.data.documents.map((doc) => ({
+      seller_id: user.id,
+      document_type: doc.document_type,
+      file_url: doc.file_url,
+      file_name: doc.file_name,
+      status: "pending",
+    }));
+
+    const { error: docsError } = await supabase
+      .from("seller_documents")
+      .insert(docRows);
+
+    if (docsError) {
+      console.error("[SellerStep3] seller_documents insert error:", docsError.message);
+    }
   }
 
   // Update kyc_status and mark onboarding complete in one transaction.

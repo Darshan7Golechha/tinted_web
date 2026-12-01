@@ -12,7 +12,8 @@ export async function GET(request: Request) {
     const page = pageParam ? Math.max(1, parseInt(pageParam)) : 1;
     const limit = limitParam ? Math.min(50, Math.max(1, parseInt(limitParam))) : 20;
 
-    // 2. Parse corporate filters
+    // 2. Parse corporate filters & search query
+    const query = searchParams.get("q") || undefined;
     const category = searchParams.get("category") || undefined;
     const productType = searchParams.get("product_type") || undefined;
     const occasion = searchParams.get("occasion") || undefined;
@@ -54,7 +55,7 @@ export async function GET(request: Request) {
 
     // 4. Query products
     const result = await repository.searchProducts(
-      undefined,
+      query,
       searchFilters,
       page,
       limit

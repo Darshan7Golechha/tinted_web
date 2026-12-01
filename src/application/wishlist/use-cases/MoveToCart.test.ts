@@ -86,7 +86,7 @@ describe("MoveToCart UseCase", () => {
   it("should move item to cart successfully", async () => {
     vi.mocked(mockWishlistRepo.getWishlistById).mockResolvedValue(mockWishlist);
     vi.mocked(mockProductRepo.getProductById).mockResolvedValue(mockProduct);
-    vi.mocked(mockCartRepo.addToCart).mockResolvedValue(null as any);
+    vi.mocked(mockCartRepo.addToCart).mockResolvedValue({} as unknown as import("@/domain/cart/entities/cart-item").CartItem);
     vi.mocked(mockWishlistRepo.removeItem).mockResolvedValue(undefined);
 
     await useCase.execute({

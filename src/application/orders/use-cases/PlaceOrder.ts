@@ -3,6 +3,7 @@ import { CheckoutSessionRepository } from "@/domain/cart/repositories/checkout-s
 import { CartRepository } from "@/domain/cart/repositories/cart-repository";
 import { Order } from "@/domain/orders/entities/order";
 import { ValidationError, NotFoundError } from "@/domain/shared/errors";
+import { Money } from "@/domain/shared/value-objects/money";
 
 export interface PlaceOrderInput {
   checkoutSessionId: string;
@@ -22,8 +23,12 @@ export class PlaceOrder {
     // 1. Check if checkout session has already been processed (Idempotency)
     const isProcessed = await this.orderRepository.isSessionProcessed(checkoutSessionId);
     if (isProcessed) {
-      // Return existing orders created for this session to handle webhook retries gracefully
-      throw new ValidationError("This checkout session has already been processed.");
+      // Return existing orders created for this session gracefully (for webhooks & client retries)
+      const existingOrders = await this.orderRepository.getOrdersBySessionId(checkoutSessionId);
+      if (existingOrders.length > 0) {
+        await this.cartRepository.clearCart(buyerId);
+        return existingOrders;
+      }
     }
 
     // 2. Fetch and validate checkout session
@@ -49,9 +54,9 @@ export class PlaceOrder {
 
     // 3. Process each seller group atomically
     for (const group of snapshot.sellerGroups) {
-      const subtotal = Number(group.subtotal);
+      const subtotalMoney = Money.fromINR(Number(group.subtotal));
       // Platform fee: 1% of subtotal
-      const platformFee = Math.round(subtotal * 0.01 * 100) / 100;
+      const platformFee = subtotalMoney.platformFee().inr;
 
       const orderData = {
         buyerId,

@@ -10,10 +10,24 @@ import { CreateProductInput, UpdateProductInput } from "@/domain/products/entiti
 import { assertCanPublish, KYCNotApprovedError } from "@/domain/products/services/ProductPublishService";
 import { revalidatePath } from "next/cache";
 
+interface ProductActionsSupabaseClient {
+  rpc(
+    fn: "check_and_increment_product_count",
+    args: { p_seller_id: string }
+  ): Promise<{ data: boolean | null; error: { message: string } | null }>;
+  from(table: "product_notify_me"): {
+    upsert(values: {
+      product_id: string;
+      buyer_id: string | null;
+      email: string;
+    }): Promise<{ error: { message: string } | null }>;
+  };
+}
+
 // ─── Rate limiting ────────────────────────────────────────────────────────────
 
 async function enforceRateLimit(supabase: Awaited<ReturnType<typeof createServerSupabaseClient>>, sellerId: string): Promise<void> {
-  const { data, error } = await (supabase as any).rpc("check_and_increment_product_count", {
+  const { data, error } = await (supabase as unknown as ProductActionsSupabaseClient).rpc("check_and_increment_product_count", {
     p_seller_id: sellerId,
   });
 
@@ -75,8 +89,9 @@ export async function updateProductAction(productId: string, data: UpdateProduct
     revalidatePath(`/dashboard/products/${productId}/edit`);
     return { success: true, product };
   } catch (error: any) {
-    console.error("[UpdateProduct]", error.message);
-    return { success: false, error: error.message };
+    console.error("[UpdateProduct]", error.message, error.details ? JSON.stringify(error.details) : "");
+    const errorDetailsStr = error.details ? `: ${JSON.stringify(error.details)}` : "";
+    return { success: false, error: `${error.message}${errorDetailsStr}` };
   }
 }
 
@@ -162,7 +177,7 @@ export async function notifyMeAction(productId: string, email: string) {
     const supabase = await createServerSupabaseClient();
     const { data: { user } } = await supabase.auth.getUser();
 
-    const { error } = await (supabase as any)
+    const { error } = await (supabase as unknown as ProductActionsSupabaseClient)
       .from("product_notify_me")
       .upsert({
         product_id: productId,

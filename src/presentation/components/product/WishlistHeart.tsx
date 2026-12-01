@@ -86,11 +86,15 @@ export function WishlistHeart({ productId, className = "" }: WishlistHeartProps)
     setIsOpen(!isOpen);
   };
 
+  const [togglingId, setTogglingId] = useState<string | null>(null);
+
   const handleToggleWishlist = async (listId: string, e: React.MouseEvent) => {
     e.stopPropagation();
     e.preventDefault();
+    if (togglingId === listId) return;
 
     const isCurrentlySaved = savedInLists.includes(listId);
+    setTogglingId(listId);
 
     try {
       if (isCurrentlySaved) {
@@ -112,6 +116,8 @@ export function WishlistHeart({ productId, className = "" }: WishlistHeartProps)
       }
     } catch (err) {
       console.error("Error toggling wishlist item:", err);
+    } finally {
+      setTogglingId(null);
     }
   };
 
@@ -194,8 +200,9 @@ export function WishlistHeart({ productId, className = "" }: WishlistHeartProps)
                 return (
                   <button
                     key={list.id}
+                    disabled={togglingId === list.id}
                     onClick={(e) => handleToggleWishlist(list.id, e)}
-                    className="w-full px-3 py-2 flex items-center justify-between rounded-xl hover:bg-slate-50 text-left transition-colors duration-150 group"
+                    className="w-full px-3 py-2 flex items-center justify-between rounded-xl hover:bg-slate-50 text-left transition-colors duration-150 group disabled:opacity-50"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       <FolderHeart className={`h-4 w-4 flex-shrink-0 ${isSaved ? "text-rose-500" : "text-slate-400"}`} />
@@ -210,7 +217,11 @@ export function WishlistHeart({ productId, className = "" }: WishlistHeartProps)
                           : "border-slate-200 group-hover:border-slate-300 bg-white"
                       }`}
                     >
-                      {isSaved && <Check className="h-3 w-3 stroke-[3]" />}
+                      {togglingId === list.id ? (
+                        <Loader2 className="h-3 w-3 animate-spin text-slate-400" />
+                      ) : isSaved ? (
+                        <Check className="h-3 w-3 stroke-[3]" />
+                      ) : null}
                     </div>
                   </button>
                 );

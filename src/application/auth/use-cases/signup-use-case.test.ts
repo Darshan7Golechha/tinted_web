@@ -76,7 +76,7 @@ describe("SignupUseCase", () => {
       email: "invalid-email",
       password: "short",
       fullName: "",
-      role: "invalid-role" as any,
+      role: "invalid-role" as unknown as "buyer" | "seller" | "corporate",
     };
 
     await expect(useCase.execute(input)).rejects.toThrow(ValidationError);

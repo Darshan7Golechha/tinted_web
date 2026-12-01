@@ -5,6 +5,10 @@ import { UpdateOrderStatus } from "@/application/orders/use-cases/UpdateOrderSta
 import { ValidationError, NotFoundError, ForbiddenError } from "@/domain/shared/errors";
 import { OrderStatus } from "@/domain/orders/entities/order";
 
+import { SupabaseNotificationRepository } from "@/infrastructure/notifications/supabase-notification-repository";
+import { ResendEmailService } from "@/infrastructure/notifications/email/ResendEmailService";
+import { NotificationDispatchService } from "@/domain/notifications/services/NotificationDispatchService";
+
 export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
@@ -37,7 +41,7 @@ export async function PATCH(
     }
 
     const body = await request.json();
-    const { status, tracking_url, estimated_delivery_date } = body;
+    const { status, tracking_url, tracking_id, estimated_delivery_date } = body;
 
     if (!status) {
       return NextResponse.json(
@@ -55,8 +59,66 @@ export async function PATCH(
       userId: user.id,
       userRole: profile.role as "buyer" | "seller" | "admin",
       trackingUrl: tracking_url || null,
+      trackingId: tracking_id || null,
       estimatedDeliveryDate: estimated_delivery_date ? new Date(estimated_delivery_date) : null,
     });
+
+    // Dispatch notification to buyer when order status transitions
+    try {
+      const fetchedOrder = await orderRepository.getOrderById(orderId);
+      if (fetchedOrder && fetchedOrder.buyerId) {
+        const notificationRepo = new SupabaseNotificationRepository(supabase);
+        const emailService = new ResendEmailService();
+        const dispatchService = new NotificationDispatchService(notificationRepo, emailService, supabase);
+
+        const shortId = orderId.slice(0, 8);
+
+        if (status === "shipped") {
+          const trackingInfo = tracking_id ? `Tracking ID: ${tracking_id}. ` : "";
+          const deliveryInfo = estimated_delivery_date
+            ? `Est. Delivery: ${new Date(estimated_delivery_date).toLocaleDateString()}. `
+            : "";
+
+          await dispatchService.dispatch(
+            fetchedOrder.buyerId,
+            "order_shipped",
+            "🚚 Your Order Has Been Shipped!",
+            `Your order #${shortId} has been shipped! ${trackingInfo}${deliveryInfo}Click to view live tracking details.`,
+            `/orders/${orderId}`,
+            { orderId, trackingId: tracking_id, trackingUrl: tracking_url }
+          );
+        } else if (status === "delivered") {
+          await dispatchService.dispatch(
+            fetchedOrder.buyerId,
+            "order_delivered",
+            "🎁 Your Order Has Been Delivered!",
+            `Your order #${shortId} has been delivered. We hope you love your artisan handcrafted purchase!`,
+            `/orders/${orderId}`,
+            { orderId }
+          );
+        } else if (status === "accepted") {
+          await dispatchService.dispatch(
+            fetchedOrder.buyerId,
+            "order_accepted",
+            "✅ Order Accepted by Artisan",
+            `Your order #${shortId} has been accepted by the artisan and is being prepared for fulfillment.`,
+            `/orders/${orderId}`,
+            { orderId }
+          );
+        } else if (status === "declined" || status === "cancelled") {
+          await dispatchService.dispatch(
+            fetchedOrder.buyerId,
+            "order_declined",
+            "❌ Order Status Update",
+            `Your order #${shortId} was ${status}. If a payment was made, your refund is being processed.`,
+            `/orders/${orderId}`,
+            { orderId }
+          );
+        }
+      }
+    } catch (notifErr) {
+      console.error("[API Order Status PATCH] Notification dispatch error:", notifErr);
+    }
 
     return NextResponse.json(
       { data: { success: true } },

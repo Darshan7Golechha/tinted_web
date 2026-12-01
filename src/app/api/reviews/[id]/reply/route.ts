@@ -113,7 +113,7 @@ export async function POST(
   } catch (error: unknown) {
     if (error instanceof DomainError) {
       return NextResponse.json(
-        { error: { code: error.code, message: error.message, details: (error as any).details } },
+        { error: { code: error.code, message: error.message, details: "details" in (error as object) ? (error as { details?: Record<string, string[]> }).details : undefined } },
         { status: error.statusCode, headers: { "X-Request-ID": requestId } }
       );
     }

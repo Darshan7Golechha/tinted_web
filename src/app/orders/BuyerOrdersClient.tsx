@@ -2,7 +2,22 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Package, Sparkles, Clock, MapPin, Gift, ChevronRight, ArrowRight, HelpCircle, AlertCircle, Plus } from "lucide-react";
+import {
+  Package,
+  Sparkles,
+  Clock,
+  MapPin,
+  Gift,
+  ChevronRight,
+  ArrowRight,
+  HelpCircle,
+  AlertCircle,
+  Plus,
+  CheckCircle,
+  Loader2,
+  MessageSquare,
+  Truck,
+} from "lucide-react";
 import { Button } from "@/presentation/components/ui/button";
 import { Order } from "@/domain/orders/entities/order";
 import { CustomRequest } from "@/domain/orders/entities/custom-request";
@@ -26,6 +41,28 @@ const STATUS_THEMES: Record<string, { bg: string; text: string; label: string }>
 
 export default function BuyerOrdersClient({ initialOrders, initialCustomRequests }: Props) {
   const [activeTab, setActiveTab] = useState<"direct" | "custom">("direct");
+  const [customRequests, setCustomRequests] = useState<CustomRequest[]>(initialCustomRequests);
+  const [updatingId, setUpdatingId] = useState<string | null>(null);
+
+  const handleCloseRequest = async (requestId: string) => {
+    setUpdatingId(requestId);
+    try {
+      const res = await fetch(`/api/custom-requests/${requestId}/status`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: "fulfilled" }),
+      });
+      if (res.ok) {
+        setCustomRequests((prev) =>
+          prev.map((r) => (r.id === requestId ? { ...r, metadata: { ...r.metadata, isFulfilled: true } } : r))
+        );
+      }
+    } catch (err) {
+      console.error("Failed to close request:", err);
+    } finally {
+      setUpdatingId(null);
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -64,7 +101,7 @@ export default function BuyerOrdersClient({ initialOrders, initialCustomRequests
               : "border-transparent text-gray-500 hover:text-gray-700"
           }`}
         >
-          Custom Request Broadcasts ({initialCustomRequests.length})
+          Custom Request Broadcasts ({customRequests.length})
         </button>
       </div>
 
@@ -139,6 +176,38 @@ export default function BuyerOrdersClient({ initialOrders, initialCustomRequests
                       ))}
                     </div>
 
+                    {(order.trackingId || order.trackingUrl) && (
+                      <div className="bg-purple-50/70 border border-purple-100/90 p-3 rounded-xl flex flex-wrap items-center justify-between gap-3 text-xs">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="w-8 h-8 bg-purple-600 text-white rounded-lg flex items-center justify-center shrink-0 shadow-2xs">
+                            <Truck className="w-4 h-4" />
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-[10px] font-bold uppercase tracking-wider text-purple-900">Shipment Live Tracking</p>
+                            <p className="font-mono font-bold text-purple-950 text-xs truncate">
+                              {order.trackingId ? `Tracking ID: ${order.trackingId}` : "Order Dispatched"}
+                            </p>
+                          </div>
+                        </div>
+                        {order.trackingUrl ? (
+                          <a
+                            href={order.trackingUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="px-3 py-1.5 bg-purple-600 hover:bg-purple-700 text-white rounded-lg font-semibold text-xs transition-colors flex items-center gap-1 shrink-0 shadow-2xs"
+                          >
+                            Track Package ↗
+                          </a>
+                        ) : (
+                          order.estimatedDeliveryDate && (
+                            <span suppressHydrationWarning className="text-xxs font-bold text-purple-700 bg-purple-100 px-2.5 py-1 rounded-full shrink-0">
+                              Est: {new Date(order.estimatedDeliveryDate).toLocaleDateString()}
+                            </span>
+                          )
+                        )}
+                      </div>
+                    )}
+
                     <div className="flex gap-4 text-xs text-gray-500 pt-2">
                       {order.giftWrapCost > 0 && (
                         <span className="flex items-center gap-1">
@@ -172,7 +241,7 @@ export default function BuyerOrdersClient({ initialOrders, initialCustomRequests
       {/* Custom Requests Panel */}
       {activeTab === "custom" && (
         <div className="space-y-4">
-          {initialCustomRequests.length === 0 ? (
+          {customRequests.length === 0 ? (
             <div className="text-center py-20 bg-white border rounded-2xl p-6 shadow-sm space-y-6">
               <div className="w-16 h-16 bg-indigo-50 text-indigo-600 rounded-full flex items-center justify-center mx-auto shadow-inner animate-pulse">
                 <Sparkles className="w-8 h-8" />
@@ -190,8 +259,9 @@ export default function BuyerOrdersClient({ initialOrders, initialCustomRequests
               </Button>
             </div>
           ) : (
-            initialCustomRequests.map((req) => {
+            customRequests.map((req) => {
               const isExpired = new Date(req.expiresAt) < new Date();
+              const isFulfilled = req.metadata?.isFulfilled || req.metadata?.status === "fulfilled";
               const formattedDate = new Date(req.createdAt).toLocaleDateString("en-IN", {
                 day: "numeric",
                 month: "short",
@@ -214,12 +284,14 @@ export default function BuyerOrdersClient({ initialOrders, initialCustomRequests
                     <div className="flex flex-wrap items-center gap-3">
                       <span
                         className={`px-2.5 py-1 rounded-full text-xs font-bold border ${
-                          isExpired
+                          isFulfilled
+                            ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                            : isExpired
                             ? "bg-red-50 text-red-700 border-red-200"
                             : "bg-indigo-50 text-indigo-700 border-indigo-200"
                         }`}
                       >
-                        {isExpired ? "Expired" : "Active"}
+                        {isFulfilled ? "Fulfilled / Closed" : isExpired ? "Expired" : "Active"}
                       </span>
                       <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-gray-50 text-gray-600 border border-gray-200">
                         {req.category}
@@ -269,6 +341,31 @@ export default function BuyerOrdersClient({ initialOrders, initialCustomRequests
                         </p>
                       </div>
                     </div>
+                  </div>
+
+                  {/* Buyer Action Controls */}
+                  <div className="flex flex-col justify-between items-end shrink-0 gap-3">
+                    <Button asChild variant="outline" className="rounded-xl border-indigo-200 text-indigo-700 bg-indigo-50/50 hover:bg-indigo-100 text-xs font-semibold">
+                      <Link href="/chats" className="flex items-center gap-1.5">
+                        <MessageSquare className="w-3.5 h-3.5" /> View Inbox Chats
+                      </Link>
+                    </Button>
+
+                    {!isFulfilled && !isExpired && (
+                      <Button
+                        onClick={() => handleCloseRequest(req.id)}
+                        disabled={updatingId === req.id}
+                        className="bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold px-4 py-2 flex items-center gap-1.5 shadow-sm"
+                      >
+                        {updatingId === req.id ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <>
+                            <CheckCircle className="w-3.5 h-3.5" /> Mark as Fulfilled
+                          </>
+                        )}
+                      </Button>
+                    )}
                   </div>
                 </div>
               );

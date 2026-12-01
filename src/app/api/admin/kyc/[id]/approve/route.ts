@@ -1,5 +1,9 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { checkAdminAuth } from "../../../auth-helper";
+import { SupabaseNotificationRepository } from "@/infrastructure/notifications/supabase-notification-repository";
+import { ResendEmailService } from "@/infrastructure/notifications/email/ResendEmailService";
+import { NotificationDispatchService } from "@/domain/notifications/services/NotificationDispatchService";
 
 export async function PATCH(
   request: Request,
@@ -49,6 +53,28 @@ export async function PATCH(
 
     if (auditError) console.error("Audit log insert failed:", auditError);
 
+    // 5. Send in-app and email notification to seller via Resend
+    try {
+      const notificationRepo = new SupabaseNotificationRepository(supabase);
+      const emailService = new ResendEmailService();
+      const dispatchService = new NotificationDispatchService(notificationRepo, emailService, supabase);
+
+      await dispatchService.dispatch(
+        sellerId,
+        "kyc_approved",
+        "🎉 KYC Verification Approved!",
+        "Your seller account has been verified! You can now publish products on Tinted.",
+        "/dashboard",
+        { sellerId }
+      );
+    } catch (notifError: any) {
+      console.error("KYC approve notification failed:", notifError.message || notifError);
+    }
+
+    revalidatePath("/dashboard");
+    revalidatePath("/dashboard/kyc");
+    revalidatePath("/dashboard/products");
+
     return NextResponse.json({
       data: { success: true, message: "KYC approved successfully." },
     }, { status: 200 });
@@ -60,3 +86,4 @@ export async function PATCH(
     );
   }
 }
+

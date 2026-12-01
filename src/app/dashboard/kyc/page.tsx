@@ -4,6 +4,9 @@ import KYCForm from "./KYCForm";
 import { ShieldAlert, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
+
 export const metadata = {
   title: "KYC Verification | Tinted Dashboard",
 };

@@ -16,16 +16,16 @@ export class SearchRankingService {
     return ranked.sort((a, b) => {
       // Priority 1: Verified Seller Boost
       // (If a has a verified seller and b does not, we can rank a higher if their other metrics are similar)
-      const aVerified = (a as any).seller_is_verified ? 1 : 0;
-      const bVerified = (b as any).seller_is_verified ? 1 : 0;
+      const aVerified = a.seller_is_verified ? 1 : 0;
+      const bVerified = b.seller_is_verified ? 1 : 0;
       
       if (aVerified !== bVerified) {
         return bVerified - aVerified; // verified first
       }
 
       // Priority 2: Rating boost (if available)
-      const aRating = (a as any).avg_rating || 0;
-      const bRating = (b as any).avg_rating || 0;
+      const aRating = a.avg_rating || 0;
+      const bRating = b.avg_rating || 0;
       if (aRating !== bRating) {
         return bRating - aRating;
       }

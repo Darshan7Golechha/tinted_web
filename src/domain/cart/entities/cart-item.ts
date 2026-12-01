@@ -10,8 +10,10 @@ export interface CartItem {
   updatedAt: Date;
 }
 
+export type CartProduct = Pick<Product, "id" | "title" | "price"> & Partial<Product>;
+
 export interface CartItemWithProduct extends CartItem {
-  product: Product | null;
+  product: CartProduct | null;
   isAvailable: boolean;
   unavailableReason?: string;
 }

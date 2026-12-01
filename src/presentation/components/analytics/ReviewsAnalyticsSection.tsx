@@ -34,33 +34,33 @@ export function ReviewsAnalyticsSection({
   ];
 
   return (
-    <div className="bg-white rounded-2xl border shadow-sm p-6 space-y-6">
-      <div className="border-b pb-3">
-        <h3 className="font-bold text-gray-900 text-lg">Reviews & Feedback</h3>
-        <p className="text-xs text-gray-500 mt-1">Average store rating and customer feedback overview.</p>
+    <div className="bg-white rounded-[24px] border border-stone-200/60 p-6 shadow-2xs space-y-6">
+      <div className="border-b border-stone-100 pb-3">
+        <h3 className="font-serif font-bold text-stone-900 text-lg">Customer Reviews & Feedback</h3>
+        <p className="text-xs text-stone-400 mt-0.5">Average store rating, sentiment distribution, and buyer comments.</p>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         {/* Metric Summary */}
-        <div className="flex flex-col items-center justify-center text-center p-4 bg-gray-50 rounded-xl border border-gray-100 shrink-0">
-          <p className="text-xs font-bold text-gray-400 uppercase tracking-widest">Average Store Rating</p>
-          <p className="text-5xl font-black text-gray-900 mt-2">{avgRating.toFixed(2)}</p>
-          <div className="flex gap-1 mt-2 text-yellow-400">
+        <div className="flex flex-col items-center justify-center text-center p-5 bg-[#FDF0D5]/40 rounded-2xl border border-amber-200/40 shrink-0">
+          <p className="text-xs font-bold text-amber-950 uppercase tracking-widest">Average Store Rating</p>
+          <p className="text-5xl font-black font-display text-stone-900 mt-2">{avgRating.toFixed(2)}</p>
+          <div className="flex gap-1 mt-2 text-amber-400">
             {Array.from({ length: 5 }).map((_, i) => (
               <Star
                 key={i}
                 className={`h-5 w-5 ${
-                  i < Math.round(avgRating) ? "fill-yellow-400" : "text-gray-200"
+                  i < Math.round(avgRating) ? "fill-amber-400 text-amber-400" : "text-stone-200"
                 }`}
               />
             ))}
           </div>
-          <p className="text-xs text-gray-500 mt-2 font-medium">{totalReviews} total reviews</p>
+          <p className="text-xs text-stone-500 mt-2 font-medium">{totalReviews} total customer reviews</p>
         </div>
 
         {/* Star Distribution Chart */}
-        <div className="flex flex-col justify-center h-48">
-          <p className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-4 px-2">Rating Distribution</p>
+        <div className="flex flex-col justify-center h-48 bg-stone-50/50 p-4 rounded-2xl border border-stone-100">
+          <p className="text-xs font-bold text-stone-400 uppercase tracking-widest mb-3 px-1">Rating Distribution</p>
           {totalReviews > 0 ? (
             <div className="h-36 w-full">
               <ResponsiveContainer width="100%" height="100%">
@@ -79,52 +79,52 @@ export function ReviewsAnalyticsSection({
                     axisLine={false}
                     width={35}
                   />
-                  <Bar dataKey="count" fill="#eab308" radius={[0, 4, 4, 0]} barSize={10} />
+                  <Bar dataKey="count" fill="#E07A5F" radius={[0, 4, 4, 0]} barSize={10} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
           ) : (
-            <p className="text-xs text-gray-400 text-center py-6">No rating distribution data available.</p>
+            <p className="text-xs text-stone-400 text-center py-6">No rating distribution data available.</p>
           )}
         </div>
 
         {/* Recent Reviews Snippets */}
-        <div className="space-y-4">
-          <p className="text-xs font-bold text-gray-400 uppercase tracking-widest px-1">Recent Reviews</p>
+        <div className="space-y-3">
+          <p className="text-xs font-bold text-stone-400 uppercase tracking-widest px-1">Recent Buyer Feedback</p>
           {recentReviews.length > 0 ? (
-            <div className="space-y-3">
+            <div className="space-y-2.5 max-h-52 overflow-y-auto pr-1">
               {recentReviews.map((rev) => (
-                <div key={rev.id} className="p-3 bg-gray-50 rounded-xl border border-gray-100/50 space-y-1.5">
+                <div key={rev.id} className="p-3 bg-stone-50/80 rounded-2xl border border-stone-100 space-y-1">
                   <div className="flex justify-between items-center text-xs">
-                    <span className="font-bold text-gray-700 flex items-center gap-1.5">
-                      <User className="h-3.5 w-3.5 text-gray-400 shrink-0" />
+                    <span className="font-bold text-stone-800 flex items-center gap-1.5">
+                      <User className="h-3.5 w-3.5 text-stone-400 shrink-0" />
                       {rev.buyerName}
                     </span>
-                    <span className="text-gray-400 text-[10px]">{rev.createdAt}</span>
+                    <span className="text-stone-400 text-[10px]">{rev.createdAt}</span>
                   </div>
-                  <div className="flex gap-0.5 text-yellow-400">
+                  <div className="flex gap-0.5 text-amber-400">
                     {Array.from({ length: 5 }).map((_, i) => (
                       <Star
                         key={i}
                         className={`h-3 w-3 ${
-                          i < rev.rating ? "fill-yellow-400" : "text-gray-200"
+                          i < rev.rating ? "fill-amber-400 text-amber-400" : "text-stone-200"
                         }`}
                       />
                     ))}
                   </div>
                   {rev.comment ? (
-                    <p className="text-xs text-gray-600 line-clamp-2 leading-relaxed italic">
+                    <p className="text-xs text-stone-600 line-clamp-2 leading-relaxed italic">
                       &ldquo;{rev.comment}&rdquo;
                     </p>
                   ) : (
-                    <p className="text-xs text-gray-400 italic">No comment left.</p>
+                    <p className="text-xs text-stone-400 italic">No comment left.</p>
                   )}
                 </div>
               ))}
             </div>
           ) : (
-            <div className="flex flex-col items-center justify-center py-6 text-center text-gray-400 space-y-2">
-              <MessageSquare className="h-6 w-6 text-gray-300" />
+            <div className="flex flex-col items-center justify-center py-6 text-center text-stone-400 space-y-2">
+              <MessageSquare className="h-6 w-6 text-stone-300" />
               <p className="text-xs">No reviews submitted yet.</p>
             </div>
           )}

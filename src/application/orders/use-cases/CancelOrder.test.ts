@@ -22,6 +22,7 @@ describe("CancelOrder UseCase", () => {
     addressId: "address-1",
     checkoutSessionId: "session-1",
     trackingUrl: null,
+    trackingId: null,
     estimatedDeliveryDate: null,
     cancelledAt: null,
     cancellationReason: null,
@@ -38,6 +39,7 @@ describe("CancelOrder UseCase", () => {
       updateOrderStatus: vi.fn(),
       cancelOrder: vi.fn(),
       isSessionProcessed: vi.fn(),
+      getOrdersBySessionId: vi.fn(),
       getDeliveredOrdersOlderThan: vi.fn(),
       getExpiredUnpaidCustomOrders: vi.fn(),
     };

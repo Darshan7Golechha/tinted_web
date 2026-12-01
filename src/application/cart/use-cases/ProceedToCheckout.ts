@@ -5,6 +5,7 @@ import { CheckoutSessionRepository } from "@/domain/cart/repositories/checkout-s
 import { GetCart } from "./GetCart";
 import { CheckoutSession, GiftOptions, CheckoutSnapshot } from "@/domain/cart/entities/checkout-session";
 import { ValidationError } from "@/domain/shared/errors";
+import { Money } from "@/domain/shared/value-objects/money";
 import { SupabaseClient } from "@supabase/supabase-js";
 
 export interface ProceedToCheckoutInput {
@@ -81,8 +82,8 @@ export class ProceedToCheckout {
       grandTotal += groupTotal;
 
       // Platform commission: 1% of subtotal
-      const groupPlatformFee = Math.round(subtotal * 0.01 * 100) / 100;
-      totalPlatformFee += groupPlatformFee;
+      const groupPlatformFeeMoney = Money.fromINR(subtotal).platformFee();
+      totalPlatformFee += groupPlatformFeeMoney.inr;
 
       sellerGroupsCheckout.push({
         sellerId: group.sellerId,
@@ -111,8 +112,8 @@ export class ProceedToCheckout {
 
     const cartSnapshot: CheckoutSnapshot = {
       sellerGroups: sellerGroupsCheckout,
-      totalAmount: grandTotal,
-      platformFee: Math.round(totalPlatformFee * 100) / 100,
+      totalAmount: Money.fromINR(grandTotal).inr,
+      platformFee: Money.fromINR(totalPlatformFee).inr,
     };
 
     // 4. Set Session expiration: 30 minutes from now

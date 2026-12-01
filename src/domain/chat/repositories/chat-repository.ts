@@ -24,7 +24,7 @@ export interface ChatRepository {
   sendMessage(
     chatId: string,
     senderId: string,
-    messageType: "text" | "image" | "video" | "pdf",
+    messageType: Message["messageType"],
     content: string,
     fileUrl: string | null
   ): Promise<Message>;
@@ -44,4 +44,6 @@ export interface ChatRepository {
   isParticipant(chatId: string, userId: string): Promise<boolean>;
 
   resolveChatContext(contextId: string): Promise<ChatContext | null>;
+
+  findExistingChat(user1Id: string, user2Id: string): Promise<Chat | null>;
 }

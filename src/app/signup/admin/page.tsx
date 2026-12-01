@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { Button } from "@/presentation/components/ui/button";
 import { Input } from "@/presentation/components/ui/input";
@@ -9,7 +10,7 @@ import { Loader2, AlertCircle } from "lucide-react";
 import { acceptAdminInvite } from "./actions";
 import Link from "next/link";
 
-export default function AdminSignupPage() {
+function AdminSignupForm() {
   const searchParams = useSearchParams();
   const token = searchParams.get("token");
   
@@ -83,5 +84,17 @@ export default function AdminSignupPage() {
         </form>
       </div>
     </div>
+  );
+}
+
+export default function AdminSignupPage() {
+  return (
+    <Suspense fallback={
+      <div className="flex min-h-screen items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    }>
+      <AdminSignupForm />
+    </Suspense>
   );
 }

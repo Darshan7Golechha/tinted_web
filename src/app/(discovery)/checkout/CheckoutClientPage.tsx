@@ -17,6 +17,7 @@ import {
   ShoppingBag,
   Store,
   ArrowRight,
+  Sparkles,
 } from "lucide-react";
 import { Button } from "@/presentation/components/ui/button";
 import { Input } from "@/presentation/components/ui/input";
@@ -25,12 +26,19 @@ import { CartSummary } from "@/domain/cart/entities/cart-item";
 import { Address } from "@/domain/cart/entities/address";
 import { GiftOptions } from "@/domain/cart/entities/checkout-session";
 
+declare global {
+  interface Window {
+    Razorpay?: new (options: Record<string, unknown>) => { open: () => void };
+  }
+}
+
 interface Props {
   initialCart: CartSummary;
   initialAddresses: Address[];
+  bulkQuoteId?: string;
 }
 
-export default function CheckoutClientPage({ initialCart, initialAddresses }: Props) {
+export default function CheckoutClientPage({ initialCart, initialAddresses, bulkQuoteId }: Props) {
   const router = useRouter();
   const [cart, setCart] = useState<CartSummary>(initialCart);
   const [addresses, setAddresses] = useState<Address[]>(initialAddresses);
@@ -42,7 +50,11 @@ export default function CheckoutClientPage({ initialCart, initialAddresses }: Pr
   const [showAddressForm, setShowAddressForm] = useState(false);
   const [addressFormError, setAddressFormError] = useState<string | null>(null);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
+  const [orderPlaced, setOrderPlaced] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [isPending, startTransition] = useTransition();
+
+  const isBusy = isPending || isSubmitting;
 
   const [newAddress, setNewAddress] = useState({
     label: "",
@@ -152,14 +164,45 @@ export default function CheckoutClientPage({ initialCart, initialAddresses }: Pr
   };
 
   const handleCheckoutSubmit = () => {
-    if (!selectedAddressId) {
-      setCheckoutError("Please select a delivery address.");
+    if (!selectedAddressId || isSubmitting) {
+      if (!selectedAddressId) setCheckoutError("Please select a delivery address.");
       return;
     }
 
     setCheckoutError(null);
+    setIsSubmitting(true);
+
     startTransition(async () => {
       try {
+        if (bulkQuoteId) {
+          const res = await fetch(`/api/bulk-quotes/${bulkQuoteId}/checkout`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ address_id: selectedAddressId }),
+          });
+
+          const json = await res.json();
+          if (!res.ok) {
+            setCheckoutError(json.error?.message || "Failed to complete bulk order checkout.");
+            setIsSubmitting(false);
+            return;
+          }
+
+          window.dispatchEvent(new CustomEvent("tinted:badge-update", { detail: { type: "cart" } }));
+          window.dispatchEvent(
+            new CustomEvent("tinted:toast", {
+              detail: {
+                type: "success",
+                title: "Bulk Order Placed!",
+                message: "Your bulk order has been placed successfully.",
+              },
+            })
+          );
+
+          setOrderPlaced(true);
+          return;
+        }
+
         // 1. Create checkout session
         const res = await fetch("/api/checkout/session", {
           method: "POST",
@@ -173,6 +216,7 @@ export default function CheckoutClientPage({ initialCart, initialAddresses }: Pr
         const json = await res.json();
         if (!res.ok) {
           setCheckoutError(json.error?.message || "Failed to initialize checkout.");
+          setIsSubmitting(false);
           return;
         }
 
@@ -188,13 +232,15 @@ export default function CheckoutClientPage({ initialCart, initialAddresses }: Pr
         const payOrderJson = await payOrderRes.json();
         if (!payOrderRes.ok) {
           setCheckoutError(payOrderJson.error?.message || "Failed to create payment order.");
+          setIsSubmitting(false);
           return;
         }
 
         const { razorpay_order_id, amount_paise, currency, key_id } = payOrderJson.data;
 
-        if (typeof (window as any).Razorpay === "undefined") {
+        if (typeof window.Razorpay === "undefined") {
           setCheckoutError("Razorpay SDK is not loaded. Please wait a moment and try again.");
+          setIsSubmitting(false);
           return;
         }
 
@@ -209,6 +255,7 @@ export default function CheckoutClientPage({ initialCart, initialAddresses }: Pr
           handler: async function (response: any) {
             // 4. Complete checkout and place orders
             try {
+              setIsSubmitting(true);
               const completeRes = await fetch("/api/checkout/complete", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
@@ -222,16 +269,26 @@ export default function CheckoutClientPage({ initialCart, initialAddresses }: Pr
               const completeJson = await completeRes.json();
               if (!completeRes.ok) {
                 setCheckoutError(completeJson.error?.message || "Failed to finalize order placement.");
+                setIsSubmitting(false);
                 return;
               }
 
-              // Trigger cart badge count update in header
+              // Trigger cart badge count update & set orderPlaced state
               window.dispatchEvent(new CustomEvent("tinted:badge-update", { detail: { type: "cart" } }));
+              window.dispatchEvent(
+                new CustomEvent("tinted:toast", {
+                  detail: {
+                    type: "success",
+                    title: "Order Placed!",
+                    message: "Your order has been placed successfully.",
+                  },
+                })
+              );
 
-              alert(`Order placed successfully! Redirecting to your order history...`);
-              router.push("/orders");
+              setOrderPlaced(true);
             } catch {
               setCheckoutError("Failed to verify payment and complete order.");
+              setIsSubmitting(false);
             }
           },
           prefill: {
@@ -244,17 +301,75 @@ export default function CheckoutClientPage({ initialCart, initialAddresses }: Pr
           modal: {
             ondismiss: function () {
               setCheckoutError("Payment was cancelled. You can try again.");
+              setIsSubmitting(false);
             }
           }
         };
 
-        const rzp = new (window as any).Razorpay(options);
+        const rzp = new window.Razorpay(options);
         rzp.open();
       } catch {
         setCheckoutError("An error occurred during checkout. Please try again.");
+        setIsSubmitting(false);
       }
     });
   };
+
+  if (orderPlaced) {
+    return (
+      <div className="max-w-3xl mx-auto px-4 py-12 text-center space-y-8 animate-in fade-in zoom-in-95 duration-300">
+        {/* Badge & Icon */}
+        <div className="space-y-4">
+          <div className="w-20 h-20 bg-emerald-50 text-emerald-600 rounded-full flex items-center justify-center mx-auto border-4 border-emerald-100/60 relative shadow-xs">
+            <CheckCircle className="w-10 h-10 stroke-[2]" />
+            <div className="absolute -top-1 -right-1 w-6 h-6 bg-amber-400 text-white rounded-full flex items-center justify-center shadow-xs">
+              <Sparkles className="w-3.5 h-3.5" />
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <span className="text-xs font-extrabold uppercase tracking-widest text-emerald-700 bg-emerald-100/80 px-4 py-1.5 rounded-full border border-emerald-200 inline-block">
+              ✓ ORDER PLACED
+            </span>
+            <h1 className="text-3xl md:text-4xl font-bold font-display text-gray-900 tracking-tight">
+              Your Order Has Been Confirmed!
+            </h1>
+            <p className="text-sm text-gray-500 max-w-md mx-auto leading-relaxed">
+              Thank you for supporting master artisans. Your order has been placed and sent to the artisan team for preparation.
+            </p>
+          </div>
+        </div>
+
+        {/* Order Details Card */}
+        <div className="bg-white border border-gray-200 rounded-3xl p-6 sm:p-8 shadow-sm space-y-6 text-left max-w-lg mx-auto">
+          <div className="flex items-center justify-between border-b pb-4 border-gray-100">
+            <div>
+              <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Total Amount Paid</p>
+              <p className="text-2xl font-black text-gray-900 font-display mt-0.5">₹{grandTotal}</p>
+            </div>
+            <span className="text-xs font-bold bg-emerald-50 text-emerald-700 px-3 py-1.5 rounded-full border border-emerald-200/80">
+              Payment Successful
+            </span>
+          </div>
+
+          {/* Direct Action Buttons */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+            <Link href="/orders" className="w-full">
+              <Button className="w-full py-6 rounded-xl bg-gray-900 hover:bg-gray-800 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md">
+                <ShoppingBag className="w-4 h-4" />
+                View My Orders
+              </Button>
+            </Link>
+            <Link href="/" className="w-full">
+              <Button variant="outline" className="w-full py-6 rounded-xl text-gray-700 font-semibold text-xs border-gray-200 hover:bg-gray-50">
+                Continue Shopping
+              </Button>
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="max-w-5xl mx-auto px-4 py-8">
@@ -622,12 +737,12 @@ export default function CheckoutClientPage({ initialCart, initialAddresses }: Pr
             <div className="space-y-2">
               <Button
                 type="button"
-                disabled={!selectedAddressId || isPending}
+                disabled={!selectedAddressId || isBusy}
                 onClick={handleCheckoutSubmit}
                 className="w-full rounded-xl py-6 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold transition-colors flex items-center justify-center gap-2"
               >
-                {isPending ? (
-                  <><Loader2 className="w-4 h-4 animate-spin" /> Processing...</>
+                {isBusy ? (
+                  <><Loader2 className="w-4 h-4 animate-spin" /> Processing Payment...</>
                 ) : (
                   <>Place Order & Pay <ArrowRight className="w-4 h-4" /></>
                 )}

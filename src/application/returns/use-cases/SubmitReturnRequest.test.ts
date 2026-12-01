@@ -39,6 +39,7 @@ describe("SubmitReturnRequest UseCase", () => {
     addressId: null,
     checkoutSessionId: null,
     trackingUrl: null,
+    trackingId: null,
     estimatedDeliveryDate: null,
     cancelledAt: null,
     cancellationReason: null,
@@ -62,6 +63,7 @@ describe("SubmitReturnRequest UseCase", () => {
       updateOrderStatus: vi.fn(),
       cancelOrder: vi.fn(),
       isSessionProcessed: vi.fn(),
+      getOrdersBySessionId: vi.fn(),
       getDeliveredOrdersOlderThan: vi.fn(),
       getExpiredUnpaidCustomOrders: vi.fn(),
     };
@@ -101,7 +103,7 @@ describe("SubmitReturnRequest UseCase", () => {
     const input = {
       orderId: "order-1",
       buyerId: "buyer-1",
-      reason: "not_satisfied" as any,
+      reason: "not_satisfied" as unknown as import("@/domain/returns/entities/return-request").ReturnReason,
       images: ["img.png"],
       description: "some desc",
     };
@@ -113,7 +115,7 @@ describe("SubmitReturnRequest UseCase", () => {
     const inputEmpty = {
       orderId: "order-1",
       buyerId: "buyer-1",
-      reason: "damaged" as any,
+      reason: "damaged" as const,
       images: [],
       description: "some desc",
     };
@@ -121,7 +123,7 @@ describe("SubmitReturnRequest UseCase", () => {
     const inputTooMany = {
       orderId: "order-1",
       buyerId: "buyer-1",
-      reason: "damaged" as any,
+      reason: "damaged" as const,
       images: ["1", "2", "3", "4", "5", "6"],
       description: "some desc",
     };
@@ -136,7 +138,7 @@ describe("SubmitReturnRequest UseCase", () => {
     const input = {
       orderId: "order-invalid",
       buyerId: "buyer-1",
-      reason: "damaged" as any,
+      reason: "damaged" as const,
       images: ["img.png"],
       description: "some desc",
     };
@@ -148,7 +150,7 @@ describe("SubmitReturnRequest UseCase", () => {
     const input = {
       orderId: "order-1",
       buyerId: "buyer-different",
-      reason: "damaged" as any,
+      reason: "damaged" as const,
       images: ["img.png"],
       description: "some desc",
     };
@@ -157,13 +159,13 @@ describe("SubmitReturnRequest UseCase", () => {
   });
 
   it("should throw ValidationError if order status is not delivered", async () => {
-    const pendingOrder = { ...mockOrder, status: "paid" } as any;
+    const pendingOrder: Order = { ...mockOrder, status: "paid" };
     vi.mocked(orderRepository.getOrderById).mockResolvedValueOnce(pendingOrder);
 
     const input = {
       orderId: "order-1",
       buyerId: "buyer-1",
-      reason: "damaged" as any,
+      reason: "damaged" as const,
       images: ["img.png"],
       description: "some desc",
     };
@@ -175,13 +177,13 @@ describe("SubmitReturnRequest UseCase", () => {
     const fourDaysAgo = new Date();
     fourDaysAgo.setDate(fourDaysAgo.getDate() - 4);
 
-    const expiredOrder = { ...mockOrder, updatedAt: fourDaysAgo } as any;
+    const expiredOrder: Order = { ...mockOrder, updatedAt: fourDaysAgo };
     vi.mocked(orderRepository.getOrderById).mockResolvedValueOnce(expiredOrder);
 
     const input = {
       orderId: "order-1",
       buyerId: "buyer-1",
-      reason: "damaged" as any,
+      reason: "damaged" as const,
       images: ["img.png"],
       description: "some desc",
     };
@@ -195,7 +197,7 @@ describe("SubmitReturnRequest UseCase", () => {
     const input = {
       orderId: "order-1",
       buyerId: "buyer-1",
-      reason: "damaged" as any,
+      reason: "damaged" as const,
       images: ["img.png"],
       description: "some desc",
     };

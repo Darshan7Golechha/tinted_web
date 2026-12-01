@@ -95,7 +95,7 @@ export class GetCart {
     let totalAmount = 0;
 
     itemsWithProducts.forEach((item) => {
-      if (item.isAvailable && item.product) {
+      if (item.isAvailable && item.product && item.product.seller_id) {
         const sellerId = item.product.seller_id;
         if (!groupsMap.has(sellerId)) {
           groupsMap.set(sellerId, []);

@@ -28,7 +28,10 @@ export async function GET(request: Request) {
 
     // 3. Compile all seller profile IDs to resolve store names
     const sellerIds = Array.from(new Set([
-      ...(prodReviews || []).map((p) => (p.products as any).seller_id),
+      ...(prodReviews || []).map((p) => {
+        const prod = Array.isArray(p.products) ? p.products[0] : p.products;
+        return prod?.seller_id;
+      }).filter(Boolean) as string[],
       ...(vendReviews || []).map((v) => v.seller_id),
     ]));
 
@@ -46,28 +49,35 @@ export async function GET(request: Request) {
 
     // 4. Merge lists
     const merged = [
-      ...(prodReviews || []).map((p) => ({
-        id: p.id,
-        type: "product",
-        rating: p.rating,
-        comment: p.comment,
-        created_at: p.created_at,
-        buyer_name: (p.profiles as any)?.full_name || "Anonymous",
-        moderation_status: p.moderation_status,
-        target_name: (p.products as any).title,
-        seller_name: sellersMap[(p.products as any).seller_id] || "Artisan Shop",
-      })),
-      ...(vendReviews || []).map((v) => ({
-        id: v.id,
-        type: "vendor",
-        rating: v.rating,
-        comment: v.comment,
-        created_at: v.created_at,
-        buyer_name: (v.profiles as any)?.full_name || "Anonymous",
-        moderation_status: v.moderation_status,
-        target_name: sellersMap[v.seller_id] || "Artisan Shop",
-        seller_name: sellersMap[v.seller_id] || "Artisan Shop",
-      })),
+      ...(prodReviews || []).map((p) => {
+        const prod = Array.isArray(p.products) ? p.products[0] : p.products;
+        const prof = Array.isArray(p.profiles) ? p.profiles[0] : p.profiles;
+        return {
+          id: p.id,
+          type: "product",
+          rating: p.rating,
+          comment: p.comment,
+          created_at: p.created_at,
+          buyer_name: prof?.full_name || "Anonymous",
+          moderation_status: p.moderation_status,
+          target_name: prod?.title || "Product",
+          seller_name: sellersMap[prod?.seller_id || ""] || "Artisan Shop",
+        };
+      }),
+      ...(vendReviews || []).map((v) => {
+        const prof = Array.isArray(v.profiles) ? v.profiles[0] : v.profiles;
+        return {
+          id: v.id,
+          type: "vendor",
+          rating: v.rating,
+          comment: v.comment,
+          created_at: v.created_at,
+          buyer_name: prof?.full_name || "Anonymous",
+          moderation_status: v.moderation_status,
+          target_name: sellersMap[v.seller_id] || "Artisan Shop",
+          seller_name: sellersMap[v.seller_id] || "Artisan Shop",
+        };
+      }),
     ].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
 
     return NextResponse.json({ data: merged }, { status: 200 });

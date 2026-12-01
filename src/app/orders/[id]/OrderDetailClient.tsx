@@ -13,6 +13,10 @@ import {
   ChevronLeft,
   Loader2,
   CheckCircle,
+  Copy,
+  Check,
+  ExternalLink,
+  HelpCircle,
 } from "lucide-react";
 import { Button } from "@/presentation/components/ui/button";
 import { Order, OrderStatus } from "@/domain/orders/entities/order";
@@ -57,6 +61,13 @@ export default function OrderDetailClient({
   const [returnDesc, setReturnDesc] = useState("");
   const [returnImages, setReturnImages] = useState<string[]>(["https://images.unsplash.com/photo-1578271887123-267a26f04fe5"]); // Default product defect mockup image
   const [error, setError] = useState<string | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  const handleCopy = (text: string, label: string) => {
+    navigator.clipboard.writeText(text);
+    setCopiedId(label);
+    setTimeout(() => setCopiedId(null), 2000);
+  };
 
   const [reviewedProductIds, setReviewedProductIds] = useState<string[]>(
     initialReviewedProductIds
@@ -363,25 +374,61 @@ export default function OrderDetailClient({
                 Address ID Reference: <span className="font-mono text-gray-700">{order.addressId || "N/A"}</span>
               </p>
             )}
-            {order.trackingUrl && (
-              <div className="pt-2 border-t mt-2 space-y-1">
-                <p className="text-[10px] text-gray-400 font-bold uppercase">Tracking Details</p>
+          </div>
+
+          {/* Tracking Details Box */}
+          {(order.trackingId || order.trackingUrl || order.estimatedDeliveryDate) && (
+            <div className="bg-white border rounded-2xl p-6 shadow-xs space-y-4">
+              <div className="flex items-center justify-between border-b pb-3 border-gray-100">
+                <h3 className="font-bold text-sm text-purple-950 flex items-center gap-2">
+                  <Truck className="w-4 h-4 text-purple-600" /> Live Package Tracking
+                </h3>
+                {order.estimatedDeliveryDate && (
+                  <span suppressHydrationWarning className="text-xxs font-bold bg-purple-50 text-purple-700 border border-purple-200/80 px-2.5 py-1 rounded-full">
+                    Est. Delivery: {new Date(order.estimatedDeliveryDate).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}
+                  </span>
+                )}
+              </div>
+
+              {order.trackingId && (
+                <div className="bg-purple-50/60 p-3.5 rounded-xl border border-purple-100/80 flex items-center justify-between gap-3">
+                  <div className="space-y-0.5 min-w-0">
+                    <p className="text-[10px] text-purple-800 font-bold uppercase tracking-wider">Tracking / AWB Number</p>
+                    <p className="font-mono font-bold text-gray-900 text-sm truncate">{order.trackingId}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleCopy(order.trackingId!, "trackingId")}
+                    className="flex items-center gap-1.5 text-xs font-semibold text-purple-700 bg-white hover:bg-purple-50 border border-purple-200 px-3 py-1.5 rounded-lg transition-colors shrink-0 shadow-2xs"
+                  >
+                    {copiedId === "trackingId" ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5 text-purple-600" />}
+                    {copiedId === "trackingId" ? "Copied" : "Copy ID"}
+                  </button>
+                </div>
+              )}
+
+              {order.trackingUrl && (
                 <a
                   href={order.trackingUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-xs text-indigo-600 hover:underline font-medium break-all"
+                  className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs py-2.5 px-4 rounded-xl shadow-xs transition-colors flex items-center justify-center gap-2"
                 >
-                  {order.trackingUrl}
+                  <span>Track Package Live</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
                 </a>
+              )}
+
+              <div className="bg-gray-50/80 p-3 rounded-xl border border-gray-100 text-xxs text-gray-500 space-y-1">
+                <p className="font-semibold text-gray-700 flex items-center gap-1">
+                  <HelpCircle className="w-3 h-3 text-gray-400" /> How live tracking works:
+                </p>
+                <p className="leading-relaxed">
+                  Use your Tracking ID above on the courier portal or click "Track Package Live" to view real-time location updates from the shipping provider.
+                </p>
               </div>
-            )}
-            {order.estimatedDeliveryDate && (
-              <p suppressHydrationWarning className="text-xs text-gray-600">
-                Estimated Delivery: <strong suppressHydrationWarning>{order.estimatedDeliveryDate.toLocaleDateString()}</strong>
-              </p>
-            )}
-          </div>
+            </div>
+          )}
 
           {/* Pricing Invoice Summary */}
           <div className="bg-white border rounded-2xl p-6 shadow-sm space-y-4">

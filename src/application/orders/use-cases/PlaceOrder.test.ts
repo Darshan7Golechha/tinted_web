@@ -61,6 +61,7 @@ describe("PlaceOrder UseCase", () => {
       updateOrderStatus: vi.fn(),
       cancelOrder: vi.fn(),
       isSessionProcessed: vi.fn(),
+      getOrdersBySessionId: vi.fn(),
       getDeliveredOrdersOlderThan: vi.fn(),
       getExpiredUnpaidCustomOrders: vi.fn(),
     };
@@ -78,12 +79,13 @@ describe("PlaceOrder UseCase", () => {
     useCase = new PlaceOrder(mockOrderRepo, mockSessionRepo, mockCartRepo);
   });
 
-  it("should throw ValidationError if session is already processed", async () => {
+  it("should return existing orders if session is already processed", async () => {
     vi.mocked(mockOrderRepo.isSessionProcessed).mockResolvedValue(true);
+    vi.mocked(mockOrderRepo.getOrdersBySessionId).mockResolvedValue([{ id: "order-1" } as unknown as Order]);
 
-    await expect(
-      useCase.execute({ checkoutSessionId: "session-1", buyerId: "buyer-1" })
-    ).rejects.toThrow(ValidationError);
+    const result = await useCase.execute({ checkoutSessionId: "session-1", buyerId: "buyer-1" });
+    expect(result).toHaveLength(1);
+    expect(result[0].id).toBe("order-1");
   });
 
   it("should throw NotFoundError if session does not exist", async () => {
@@ -123,6 +125,7 @@ describe("PlaceOrder UseCase", () => {
       addressId: "address-1",
       checkoutSessionId: "session-1",
       trackingUrl: null,
+      trackingId: null,
       estimatedDeliveryDate: null,
       cancelledAt: null,
       cancellationReason: null,

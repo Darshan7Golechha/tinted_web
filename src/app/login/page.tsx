@@ -1,14 +1,52 @@
 import Image from "next/image";
 import Link from "next/link";
 import { LoginForm } from "@/presentation/components/auth/login-form";
-import { handleLogin, handleGoogleSignIn } from "./actions";
+import { handleBuyerLogin, handleGoogleSignIn } from "./actions";
 import { Suspense } from "react";
 
 export default function LoginPage() {
   return (
-    <div className="flex min-h-screen flex-col lg:flex-row">
-      {/* Left Column - Form */}
-      <div className="flex flex-col flex-1 px-6 py-12 lg:px-20 justify-center bg-background order-2 lg:order-1">
+    <div className="flex min-h-screen flex-col lg:flex-row bg-background">
+      {/* Left Column - Hero Visual (Desktop Only) */}
+      <div className="relative hidden lg:flex lg:w-1/2 flex-col justify-between bg-primary p-12 text-white overflow-hidden">
+        <div className="absolute inset-0 z-0">
+          <img
+            src="https://images.unsplash.com/photo-1513201099705-a9746e1e201f?auto=format&fit=crop&q=80&w=1200"
+            alt="Handcrafted gifts"
+            className="w-full h-full object-cover opacity-45 mix-blend-overlay"
+          />
+          <div className="absolute inset-0 bg-gradient-to-r from-primary/80 to-transparent" />
+        </div>
+
+        <div className="relative z-10">
+          <Link href="/" className="flex items-center gap-2">
+            <span className="font-display text-3xl font-bold tracking-tighter">TINTED</span>
+          </Link>
+        </div>
+
+        <div className="relative z-10 space-y-4 max-w-md">
+          <h1 className="font-display text-5xl font-bold leading-tight">
+            Handmade with heart and soul.
+          </h1>
+          <p className="text-lg text-white/80 leading-relaxed">
+            Discover unique treasures and support local artisans from across India.
+          </p>
+        </div>
+
+        <div className="relative z-10 flex gap-8">
+          <div>
+            <p className="text-2xl font-bold">100%</p>
+            <p className="text-xs text-white/60 uppercase tracking-widest">Authentic</p>
+          </div>
+          <div>
+            <p className="text-2xl font-bold">Direct</p>
+            <p className="text-xs text-white/60 uppercase tracking-widest">From Artisan</p>
+          </div>
+        </div>
+      </div>
+
+      {/* Right Column - Form */}
+      <div className="flex flex-col flex-1 px-6 py-12 lg:px-20 justify-center">
         <div className="mx-auto w-full max-w-[400px] space-y-8">
           <div className="space-y-2">
             <Link href="/" className="lg:hidden block mb-8 font-display text-2xl font-bold tracking-tighter text-primary">
@@ -24,7 +62,7 @@ export default function LoginPage() {
           </div>
 
           <Suspense fallback={<div>Loading...</div>}>
-            <LoginForm onSubmit={handleLogin} />
+            <LoginForm onSubmit={handleBuyerLogin} />
           </Suspense>
 
           <div className="relative">
@@ -40,54 +78,14 @@ export default function LoginPage() {
             <form action={async () => {
               "use server";
               await handleGoogleSignIn();
-            }}>
+            }} className="col-span-2 sm:col-span-1">
               <Button variant="outline" className="w-full">
                 Google
               </Button>
             </form>
-            <Button variant="outline" className="w-full">
+            <Button variant="outline" className="w-full col-span-2 sm:col-span-1">
               Apple
             </Button>
-          </div>
-        </div>
-      </div>
-
-      {/* Right Column - Hero */}
-      <div className="relative hidden lg:flex lg:w-1/2 flex-col justify-between bg-primary p-12 text-white overflow-hidden order-1 lg:order-2">
-        <div className="absolute inset-0 z-0">
-          <Image
-            src="/login-hero.png"
-            alt="Cozy artisan living room"
-            fill
-            className="object-cover opacity-60 mix-blend-overlay"
-            priority
-          />
-          <div className="absolute inset-0 bg-gradient-to-l from-primary/80 to-transparent" />
-        </div>
-
-        <div className="relative z-10">
-          <Link href="/" className="flex items-center gap-2">
-            <span className="font-display text-3xl font-bold tracking-tighter">TINTED</span>
-          </Link>
-        </div>
-
-        <div className="relative z-10 space-y-4 text-right self-end">
-          <h1 className="font-display text-5xl font-bold leading-tight">
-            Handmade with <br /> heart and soul.
-          </h1>
-          <p className="text-xl text-white/80 max-w-md ml-auto">
-            Discover unique treasures and support local artisans from across India.
-          </p>
-        </div>
-
-        <div className="relative z-10 flex gap-8 justify-end">
-          <div>
-            <p className="text-3xl font-bold">100%</p>
-            <p className="text-sm text-white/60 uppercase tracking-widest text-right">Authentic</p>
-          </div>
-          <div>
-            <p className="text-3xl font-bold">Direct</p>
-            <p className="text-sm text-white/60 uppercase tracking-widest text-right">From Artisan</p>
           </div>
         </div>
       </div>

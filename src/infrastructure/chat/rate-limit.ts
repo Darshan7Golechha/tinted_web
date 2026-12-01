@@ -33,7 +33,7 @@ export async function checkRateLimit(
   for (const { window, limit } of limits) {
     const ratelimit = new Ratelimit({
       redis,
-      limiter: Ratelimit.slidingWindow(limit, window as any),
+      limiter: Ratelimit.slidingWindow(limit, window as `${number} s` | `${number} m` | `${number} h` | `${number} d`),
       prefix: `tinted:ratelimit:${routeKey}`,
     });
 

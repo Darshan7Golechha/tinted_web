@@ -10,7 +10,11 @@ import { headers } from "next/headers";
 const MAX_ATTEMPTS = 10;
 const LOCKOUT_MINUTES = 15;
 
-export async function handleLogin(data: LoginInput, redirectTo: string = "/") {
+export async function handleLogin(
+  data: LoginInput,
+  redirectTo: string = "/",
+  allowedRoles?: string[]
+) {
   const supabase = await createServerSupabaseClient();
 
   // ── Step 1: Pre-auth checks (lockout + suspension) ──
@@ -104,6 +108,24 @@ export async function handleLogin(data: LoginInput, redirectTo: string = "/") {
       .single();
 
     if (freshProfile) {
+      // Role validation for login portals
+      if (allowedRoles && allowedRoles.length > 0 && !allowedRoles.includes(freshProfile.role)) {
+        await supabase.auth.signOut();
+
+        if (allowedRoles.includes("seller")) {
+          return {
+            error: "Customers must sign in via the Customer portal.",
+          };
+        } else if (allowedRoles.includes("buyer")) {
+          return {
+            error: "Artisans must sign in via the Artisan portal.",
+          };
+        }
+        return {
+          error: "Access denied. Please use the correct login portal.",
+        };
+      }
+
       if (!freshProfile.onboarding_complete) {
         if (freshProfile.role === "buyer")     redirect("/onboarding/buyer");
         if (freshProfile.role === "seller")    redirect("/onboarding/seller");
@@ -118,6 +140,14 @@ export async function handleLogin(data: LoginInput, redirectTo: string = "/") {
   }
 
   redirect(redirectTo);
+}
+
+export async function handleBuyerLogin(data: LoginInput, redirectTo: string = "/") {
+  return handleLogin(data, redirectTo, ["buyer", "corporate"]);
+}
+
+export async function handleSellerLogin(data: LoginInput, redirectTo: string = "/dashboard") {
+  return handleLogin(data, redirectTo, ["seller"]);
 }
 
 export async function handleGoogleSignIn() {

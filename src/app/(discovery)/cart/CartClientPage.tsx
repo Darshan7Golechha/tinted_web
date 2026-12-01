@@ -11,6 +11,7 @@ import {
   Minus,
   ShoppingBag,
   ArrowRight,
+  ArrowLeft,
   Loader2,
   AlertTriangle,
   Store,
@@ -27,6 +28,7 @@ export default function CartClientPage({ initialCart }: Props) {
   const [cart, setCart] = useState<CartSummary>(initialCart);
   const [isPending, startTransition] = useTransition();
   const [loadingItemId, setLoadingItemId] = useState<string | null>(null);
+  const [isNavigatingCheckout, setIsNavigatingCheckout] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // Re-fetch cart summary to sync client state
@@ -205,11 +207,22 @@ export default function CartClientPage({ initialCart }: Props) {
 
   return (
     <div className="max-w-5xl mx-auto px-4 py-8">
-      <div className="flex flex-col gap-1 mb-8">
-        <h1 className="text-3xl font-bold font-display text-gray-900 tracking-tight">Shopping Cart</h1>
-        <p className="text-sm text-gray-500">
-          Review your chosen items before checking out.
-        </p>
+      <div className="flex items-center gap-3 mb-8">
+        <Button
+          variant="outline"
+          size="icon"
+          onClick={() => router.back()}
+          className="rounded-xl border-gray-200 text-gray-600 hover:text-gray-900 shrink-0"
+          title="Go back"
+        >
+          <ArrowLeft className="w-4 h-4" />
+        </Button>
+        <div className="flex flex-col gap-0.5">
+          <h1 className="text-3xl font-bold font-display text-gray-900 tracking-tight">Shopping Cart</h1>
+          <p className="text-sm text-gray-500">
+            Review your chosen items before checking out.
+          </p>
+        </div>
       </div>
 
       {error && (
@@ -415,16 +428,23 @@ export default function CartClientPage({ initialCart }: Props) {
             </div>
 
             <Button
-              asChild={!hasStaleItems}
-              disabled={hasStaleItems || isPending}
+              type="button"
+              disabled={hasStaleItems || isPending || isNavigatingCheckout}
+              onClick={() => {
+                if (hasStaleItems || isNavigatingCheckout) return;
+                setIsNavigatingCheckout(true);
+                window.dispatchEvent(new CustomEvent("tinted:nav-start", { detail: { text: "Preparing checkout..." } }));
+                router.push("/checkout");
+                setTimeout(() => setIsNavigatingCheckout(false), 5000);
+              }}
               className="w-full rounded-xl py-6 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold transition-colors flex items-center justify-center gap-2"
             >
               {hasStaleItems ? (
                 <span>Fix Cart to Checkout</span>
+              ) : isNavigatingCheckout ? (
+                <><Loader2 className="w-4 h-4 animate-spin" /> Preparing Checkout...</>
               ) : (
-                <Link href="/checkout" className="w-full flex items-center justify-center gap-2">
-                  Proceed to Checkout <ArrowRight className="w-4 h-4" />
-                </Link>
+                <>Proceed to Checkout <ArrowRight className="w-4 h-4" /></>
               )}
             </Button>
 

@@ -37,12 +37,18 @@ export interface Order {
   addressId: string | null;
   checkoutSessionId: string | null;
   trackingUrl: string | null;
+  trackingId: string | null;
   estimatedDeliveryDate: Date | null;
   cancelledAt: Date | null;
   cancellationReason: string | null;
   createdAt: Date;
   updatedAt: Date;
   items?: OrderItem[];
+  buyerProfile?: {
+    fullName: string;
+    email: string;
+    phone?: string | null;
+  } | null;
   shippingAddress?: {
     label: string;
     line1: string;

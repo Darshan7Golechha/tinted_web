@@ -80,7 +80,9 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json();
-    const { product_id, variant_id, quantity } = body;
+    const product_id = body.product_id || body.productId;
+    const variant_id = body.variant_id || body.variantId;
+    const quantity = body.quantity;
 
     if (!product_id) {
       return NextResponse.json(

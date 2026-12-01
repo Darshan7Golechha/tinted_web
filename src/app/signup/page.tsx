@@ -7,18 +7,16 @@ import { Button } from "@/presentation/components/ui/button";
 
 export default function SignupPage() {
   return (
-    <div className="flex min-h-screen flex-col lg:flex-row">
-      {/* Left Column - Hero */}
+    <div className="flex min-h-screen flex-col lg:flex-row bg-background">
+      {/* Left Column - Hero Visual (Desktop Only) */}
       <div className="relative hidden lg:flex lg:w-1/2 flex-col justify-between bg-primary p-12 text-white overflow-hidden">
         <div className="absolute inset-0 z-0">
-          <Image
-            src="/signup-hero.png"
-            alt="Artisan crafting pottery"
-            fill
-            className="object-cover opacity-60 mix-blend-overlay"
-            priority
+          <img
+            src="https://images.unsplash.com/photo-1513519245088-0e12902e5a38?auto=format&fit=crop&q=80&w=1200"
+            alt="Artisan crafting"
+            className="w-full h-full object-cover opacity-45 mix-blend-overlay"
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-primary/80 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-r from-primary/80 to-transparent" />
         </div>
 
         <div className="relative z-10">
@@ -27,31 +25,34 @@ export default function SignupPage() {
           </Link>
         </div>
 
-        <div className="relative z-10 space-y-4">
+        <div className="relative z-10 space-y-4 max-w-md">
           <h1 className="font-display text-5xl font-bold leading-tight">
-            Where every gift <br /> tells a story.
+            Where every gift tells a story.
           </h1>
-          <p className="text-xl text-white/80 max-w-md">
-            Join India&apos;s most curated community of artisans and thoughtful gifters.
+          <p className="text-lg text-white/80 leading-relaxed">
+            Join India&apos;s most curated community of thoughtful gifters.
           </p>
         </div>
 
         <div className="relative z-10 flex gap-8">
           <div>
-            <p className="text-3xl font-bold">1k+</p>
-            <p className="text-sm text-white/60 uppercase tracking-widest">Artisans</p>
+            <p className="text-2xl font-bold">100%</p>
+            <p className="text-xs text-white/60 uppercase tracking-widest">Authentic</p>
           </div>
           <div>
-            <p className="text-3xl font-bold">50k+</p>
-            <p className="text-sm text-white/60 uppercase tracking-widest">Gifts Sold</p>
+            <p className="text-2xl font-bold">Direct</p>
+            <p className="text-xs text-white/60 uppercase tracking-widest">From Artisan</p>
           </div>
         </div>
       </div>
 
       {/* Right Column - Form */}
-      <div className="flex flex-col flex-1 px-6 py-12 lg:px-20 justify-center bg-background">
+      <div className="flex flex-col flex-1 px-6 py-12 lg:px-20 justify-center">
         <div className="mx-auto w-full max-w-[440px] space-y-8">
           <div className="space-y-2">
+            <Link href="/" className="lg:hidden block mb-8 font-display text-2xl font-bold tracking-tighter text-primary">
+              TINTED
+            </Link>
             <h2 className="text-3xl font-display font-bold text-foreground">Create your account</h2>
             <p className="text-muted-foreground">
               Join the Tinted community today. Already have an account?{" "}
@@ -65,12 +66,12 @@ export default function SignupPage() {
             <form action={async () => {
               "use server";
               await handleGoogleSignIn();
-            }}>
+            }} className="col-span-2 sm:col-span-1">
               <Button variant="outline" className="w-full">
                 Google
               </Button>
             </form>
-            <Button variant="outline" className="w-full">
+            <Button variant="outline" className="w-full col-span-2 sm:col-span-1">
               Apple
             </Button>
           </div>

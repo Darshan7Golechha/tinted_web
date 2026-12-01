@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ShoppingCart,
   Loader2,
@@ -10,6 +11,7 @@ import {
   Check,
   Heart,
   Gift,
+  ArrowLeft,
 } from "lucide-react";
 import { Wishlist } from "@/domain/wishlist/entities/Wishlist";
 import { WishlistItem } from "@/domain/wishlist/entities/WishlistItem";
@@ -22,6 +24,7 @@ interface GiftListClientProps {
 }
 
 export default function GiftListClient({ wishlist, items: initialItems }: GiftListClientProps) {
+  const router = useRouter();
   const [items, setItems] = useState<WishlistItem[]>(initialItems);
   const [addingItemId, setAddingItemId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -63,11 +66,22 @@ export default function GiftListClient({ wishlist, items: initialItems }: GiftLi
 
   return (
     <div className="space-y-6">
-      {/* Header breadcrumb */}
-      <div className="flex items-center gap-2">
-        <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Public Share Page</span>
-        <span className="text-xs text-slate-300">/</span>
-        <span className="text-xs font-bold text-slate-900">{wishlist.name}</span>
+      {/* Header breadcrumb & Back Button */}
+      <div className="flex items-center gap-3">
+        <Button
+          variant="outline"
+          size="icon"
+          onClick={() => router.back()}
+          className="h-8 w-8 rounded-xl border-slate-200 text-slate-600 hover:text-slate-900"
+          title="Go back"
+        >
+          <ArrowLeft className="w-4 h-4" />
+        </Button>
+        <div className="flex items-center gap-2">
+          <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Public Share Page</span>
+          <span className="text-xs text-slate-300">/</span>
+          <span className="text-xs font-bold text-slate-900">{wishlist.name}</span>
+        </div>
       </div>
 
       {/* Header Info Panel */}

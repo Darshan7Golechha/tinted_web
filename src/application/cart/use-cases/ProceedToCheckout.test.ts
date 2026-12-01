@@ -142,7 +142,7 @@ describe("ProceedToCheckout UseCase", () => {
     vi.mocked(mockSessionRepo.createSession).mockResolvedValue({
       id: "session-1",
       buyerId: "buyer-1",
-      cartSnapshot: {} as any,
+      cartSnapshot: {} as unknown as import("@/domain/cart/entities/checkout-session").CheckoutSnapshot,
       totalAmount: 1050, // 900 subtotal + 100 shipping + 50 wrapping
       addressId: "addr-1",
       giftOptions,

@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/infrastructure/supabase/server";
 import { GetHomeFeed } from "@/application/discovery/use-cases/GetHomeFeed";
 
+export const dynamic = "force-dynamic";
+
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);

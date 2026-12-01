@@ -1,38 +1,32 @@
 "use client";
 
-import { useEffect, useState, use } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useState, Suspense } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { 
   Gift, 
   Sparkles, 
   ArrowLeft, 
   RotateCcw, 
   Package, 
-  ExternalLink,
-  ChevronRight,
-  SlidersHorizontal
+  ChevronRight
 } from "lucide-react";
 import Link from "next/link";
 import { Product } from "@/domain/products/entities/product";
 
-interface QuizResultsPageProps {
-  searchParams: Promise<{ [key: string]: string | undefined }>;
-}
-
-export default function QuizResultsPage({ searchParams }: QuizResultsPageProps) {
+function QuizResultsContent() {
   const router = useRouter();
-  const params = use(searchParams);
-  
+  const searchParams = useSearchParams();
+
+  const recipient = searchParams.get("recipient") || "";
+  const occasion = searchParams.get("occasion") || "";
+  const budget = searchParams.get("budget") || "";
+  const preference = searchParams.get("preference") || "";
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [explanation, setExplanation] = useState("");
   const [products, setProducts] = useState<Product[]>([]);
   const [loadingStep, setLoadingStep] = useState(0);
-
-  const recipient = params.recipient;
-  const occasion = params.occasion;
-  const budget = params.budget;
-  const preference = params.preference;
 
   // Loading animation messages
   useEffect(() => {
@@ -87,14 +81,13 @@ export default function QuizResultsPage({ searchParams }: QuizResultsPageProps) 
   if (loading) {
     const loadingTexts = [
       "Analyzing your gift preferences...",
-      "Gemini is curating artisan products for you...",
+      "Curating artisan products for you...",
       "Applying budget and preference filters...",
     ];
 
     return (
       <div className="py-24 px-4 min-h-[70vh] flex flex-col items-center justify-center text-center">
         <div className="relative mb-8">
-          {/* Glowing pulse ring */}
           <div className="absolute inset-0 rounded-full bg-primary/20 animate-ping" />
           <div className="relative p-6 rounded-full bg-primary/10 border border-primary/20 text-primary">
             <Gift className="w-12 h-12 animate-bounce" />
@@ -279,5 +272,18 @@ export default function QuizResultsPage({ searchParams }: QuizResultsPageProps) 
         </div>
       )}
     </div>
+  );
+}
+
+export default function QuizResultsPage() {
+  return (
+    <Suspense fallback={
+      <div className="py-24 px-4 min-h-[70vh] flex flex-col items-center justify-center text-center">
+        <Gift className="w-12 h-12 text-primary animate-bounce mb-4" />
+        <p className="text-gray-500 font-bold">Curating your custom gift guide...</p>
+      </div>
+    }>
+      <QuizResultsContent />
+    </Suspense>
   );
 }

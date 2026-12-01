@@ -17,7 +17,7 @@ export async function POST(request: NextRequest) {
         setAll(list: any[]) {
           try {
             list.forEach(({ name, value, options }) =>
-              cookieStore.set(name, value, options as any)
+              cookieStore.set(name, value, options as Record<string, unknown>)
             );
           } catch {}
         },

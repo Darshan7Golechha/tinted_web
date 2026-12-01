@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PRODUCT_CATEGORIES } from "@/domain/shared/constants";
 
 export interface CustomRequest {
   id: string;
@@ -31,24 +32,15 @@ export interface BulkEnquiry {
   createdAt: Date;
 }
 
-// Allowed category list for custom orders
-export const ALLOWED_CATEGORIES = [
-  "Home Decor",
-  "Clothing & Apparel",
-  "Jewelry & Accessories",
-  "Toys & Games",
-  "Art & Paintings",
-  "Stationery & Gifts",
-  "Kitchen & Dining",
-  "Bags & Purses",
-];
+// Allowed category list for custom orders — single source of truth
+export const ALLOWED_CATEGORIES = PRODUCT_CATEGORIES;
 
 export const CustomRequestInputSchema = z.object({
   title: z
     .string()
     .min(1, "Title is required")
     .max(100, "Title cannot exceed 100 characters"),
-  category: z.string().refine((cat) => ALLOWED_CATEGORIES.includes(cat), {
+  category: z.string().refine((cat) => (ALLOWED_CATEGORIES as readonly string[]).includes(cat), {
     message: "Invalid product category selected",
   }),
   description: z
@@ -81,7 +73,7 @@ export const CustomRequestInputSchema = z.object({
 
 export const BulkEnquiryInputSchema = z.object({
   productId: z.string().uuid().nullable().optional(),
-  category: z.string().refine((cat) => ALLOWED_CATEGORIES.includes(cat), {
+  category: z.string().refine((cat) => (ALLOWED_CATEGORIES as readonly string[]).includes(cat), {
     message: "Invalid category selected",
   }),
   quantity: z.number().int().min(1, "Quantity must be at least 1"),

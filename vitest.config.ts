@@ -11,6 +11,20 @@ export default defineConfig({
       reporter: ["text", "json", "html"],
       include: ["src/domain/**", "src/application/**"],
       exclude: ["src/**/*.test.ts", "src/**/index.ts"],
+      thresholds: {
+        "src/domain/shared/value-objects/**": {
+          lines: 90,
+          functions: 90,
+          branches: 90,
+          statements: 90,
+        },
+        "**/money*": {
+          lines: 90,
+          functions: 90,
+          branches: 90,
+          statements: 90,
+        },
+      },
     },
   },
   resolve: {

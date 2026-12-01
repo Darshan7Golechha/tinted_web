@@ -117,32 +117,40 @@ export default async function StorefrontPage({ params }: Props) {
   const { seller, base, products, catalogs, isAuthenticated, user, isVerifiedActive, memberSince } = data;
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      {/* Cover photo */}
-      <div className="relative h-52 md:h-72 w-full bg-gradient-to-br from-indigo-100 to-purple-100 overflow-hidden">
-        {seller.cover_photo_url && (
+    <div className="min-h-screen bg-gray-50/50">
+      {/* Cover photo banner */}
+      <div className="relative h-60 md:h-80 w-full bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 overflow-hidden">
+        {seller.cover_photo_url ? (
           <Image
             src={seller.cover_photo_url}
             alt={`${seller.store_name} cover`}
             fill
-            className="object-cover"
+            className="object-cover opacity-85"
             priority
           />
+        ) : (
+          <div className="absolute inset-0 opacity-40 bg-[radial-gradient(#4f46e5_1px,transparent_1px)] [background-size:16px_16px]" />
         )}
-        <div className="absolute inset-0 bg-black/20" />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
+        
+        {/* Trust banner badge overlay */}
+        <div className="absolute top-4 right-4 hidden md:flex items-center gap-2 bg-white/10 backdrop-blur-md border border-white/20 px-3.5 py-1.5 rounded-full text-white text-xs font-semibold shadow-md">
+          <ShieldCheck className="w-4 h-4 text-emerald-400" />
+          <span>Direct from Artisan Studio</span>
+        </div>
       </div>
 
-      {/* Header */}
-      <div className="max-w-5xl mx-auto px-4">
-        <div className="relative mb-6 flex flex-col md:flex-row justify-between items-start md:items-end gap-5">
-          <div className="flex items-end gap-5 min-w-0">
+      {/* Header Container */}
+      <div className="max-w-6xl mx-auto px-4 sm:px-6">
+        <div className="relative mb-8 flex flex-col sm:flex-row justify-between items-center sm:items-end gap-6">
+          <div className="flex flex-col sm:flex-row items-center sm:items-end gap-5 min-w-0 w-full">
             {/* Avatar */}
-            <div className="relative -mt-16 w-28 h-28 rounded-2xl border-4 border-white bg-white shadow-lg overflow-hidden shrink-0 z-10">
+            <div className="relative -mt-16 sm:-mt-20 w-28 h-28 sm:w-36 sm:h-36 rounded-3xl border-4 border-white bg-white shadow-xl overflow-hidden shrink-0 z-10">
               {base?.avatar_url ? (
                 <Image src={base.avatar_url} alt={seller.store_name} fill className="object-cover" />
               ) : (
-                <div className="w-full h-full bg-indigo-50 flex items-center justify-center">
-                  <span className="text-3xl font-bold text-indigo-400">
+                <div className="w-full h-full bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center">
+                  <span className="text-4xl font-extrabold text-white">
                     {seller.store_name.charAt(0).toUpperCase()}
                   </span>
                 </div>
@@ -150,67 +158,40 @@ export default async function StorefrontPage({ params }: Props) {
             </div>
 
             {/* Name + badges */}
-            <div className="pb-2 min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <h1 className="text-2xl font-bold text-gray-900 truncate">{seller.store_name}</h1>
-                {isVerifiedActive && (
-                  <span className="inline-flex items-center gap-1 bg-indigo-600 text-white text-xs font-semibold px-2.5 py-1 rounded-full">
-                    <BadgeCheck className="w-3.5 h-3.5" />
-                    Verified
-                  </span>
-                )}
-                {seller.is_bulk_ready && (
-                  <span className="inline-flex items-center gap-1 bg-green-100 text-green-800 text-xs font-semibold px-2.5 py-1 rounded-full">
-                    <Package2 className="w-3 h-3" />
-                    Bulk Ready
-                  </span>
-                )}
+            <div className="pb-1 min-w-0 flex flex-col items-center sm:items-start text-center sm:text-left">
+              <div className="flex flex-col sm:flex-row items-center gap-2.5 flex-wrap">
+                <h1 className="text-2xl sm:text-3xl font-extrabold font-display text-gray-900 tracking-tight">{seller.store_name}</h1>
+                <div className="flex items-center gap-2 mt-1 sm:mt-0">
+                  {isVerifiedActive && (
+                    <span className="inline-flex items-center gap-1 bg-indigo-600 text-white text-xs font-bold px-2.5 py-0.5 rounded-full shadow-xs">
+                      <BadgeCheck className="w-3.5 h-3.5" />
+                      Verified Artisan
+                    </span>
+                  )}
+                  {seller.is_bulk_ready && (
+                    <span className="inline-flex items-center gap-1 bg-emerald-100 text-emerald-800 text-xs font-bold px-2.5 py-0.5 rounded-full border border-emerald-200">
+                      <Package2 className="w-3.5 h-3.5" />
+                      Bulk Orders Ready
+                    </span>
+                  )}
+                </div>
               </div>
               {(seller.city || seller.state) && (
-                <p className="text-sm text-gray-500 mt-0.5 flex items-center gap-1">
-                  <MapPin className="w-3.5 h-3.5" />
+                <p className="text-xs sm:text-sm text-gray-500 font-medium mt-1.5 flex items-center gap-1.5">
+                  <MapPin className="w-4 h-4 text-indigo-500" />
                   Based in {[seller.city, seller.state].filter(Boolean).join(", ")}
                 </p>
               )}
             </div>
           </div>
 
-          <div className="pb-2 flex-shrink-0 self-end md:self-auto w-full md:w-auto flex justify-end">
+          <div className="pb-1 flex-shrink-0 w-full sm:w-auto flex justify-center sm:justify-end">
             <MessageArtisanButton
               sellerId={seller.id}
               storeName={seller.store_name}
               isAuthenticated={isAuthenticated}
               currentUserId={user?.id || null}
             />
-          </div>
-        </div>
-
-        {/* Stats strip */}
-        <div className="flex items-center gap-6 flex-wrap py-4 border-y border-gray-200 mb-6 text-sm text-gray-600">
-          <div className="flex items-center gap-1.5">
-            <Package2 className="w-4 h-4 text-gray-400" />
-            <span><strong className="text-gray-900">{products.length}</strong> products</span>
-          </div>
-          {seller.total_sales > 0 && (
-            <div className="flex items-center gap-1.5">
-              <Star className="w-4 h-4 text-gray-400" />
-              <span><strong className="text-gray-900">{seller.total_sales}</strong> sales</span>
-            </div>
-          )}
-          {seller.response_rate != null && (
-            <div className="flex items-center gap-1.5">
-              <ShieldCheck className="w-4 h-4 text-gray-400" />
-              <span>Responds to <strong className="text-gray-900">{seller.response_rate}%</strong> of messages</span>
-            </div>
-          )}
-          {seller.fulfilment_rate != null && (
-            <div className="flex items-center gap-1.5">
-              <Truck className="w-4 h-4 text-gray-400" />
-              <span><strong className="text-gray-900">{seller.fulfilment_rate}%</strong> on-time fulfilment</span>
-            </div>
-          )}
-          <div className="text-gray-400">
-            Member since {memberSince}
           </div>
         </div>
 

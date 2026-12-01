@@ -4,14 +4,9 @@ import { SupabaseProductRepository } from "@/infrastructure/products/supabase-pr
 import { SearchProductsUseCase, SearchFilters } from "@/application/products/use-cases/search-products-use-case";
 import { LogSearch } from "@/application/discovery/use-cases/LogSearch";
 
-const POPULAR_CATEGORIES = [
-  "Apparel",
-  "Jewelry",
-  "Home Decor",
-  "Bath & Beauty",
-  "Toys & Games",
-  "Art & Craft",
-];
+import { PRODUCT_CATEGORIES } from "@/domain/shared/constants";
+
+const POPULAR_CATEGORIES = PRODUCT_CATEGORIES.slice(0, 6);
 
 export async function GET(request: Request) {
   try {
@@ -52,7 +47,7 @@ export async function GET(request: Request) {
     const city = searchParams.get("city") || undefined;
     const sortParam = searchParams.get("sort") || "relevance";
     const sortBy = ["relevance", "price_asc", "price_desc", "newest", "popular"].includes(sortParam)
-      ? (sortParam as any)
+      ? (sortParam as SearchFilters["sortBy"])
       : "relevance";
 
     const filters: SearchFilters = {
@@ -62,7 +57,7 @@ export async function GET(request: Request) {
       maxPrice,
       productType,
       sellerType,
-      rating: rating as any,
+      rating: (rating === "4+" || rating === "3+" || rating === "any") ? rating : undefined,
       city,
       sortBy,
     };

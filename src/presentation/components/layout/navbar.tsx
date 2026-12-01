@@ -2,16 +2,70 @@
 
 import Link from "next/link";
 import { useState, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import { Search, ShoppingCart, User, Menu, X, Sparkles, MessageSquare } from "lucide-react";
+import { 
+  Search, 
+  ShoppingCart, 
+  User, 
+  Menu, 
+  X, 
+  MessageSquare, 
+  PenTool, 
+  Heart, 
+  Package, 
+  LogOut,
+  Building2,
+  Home,
+  Grid
+} from "lucide-react";
 import { Button } from "@/presentation/components/ui/button";
+import { createClient } from "@/infrastructure/supabase/client";
 
 export function Navbar() {
   const [searchQuery, setSearchQuery] = useState("");
-  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
+  const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
   const [cartCount, setCartCount] = useState<number | null>(null);
   const [unreadCount, setUnreadCount] = useState<number | null>(null);
+  const [user, setUser] = useState<any>(null);
+  const [profile, setProfile] = useState<{ full_name?: string; avatar_url?: string } | null>(null);
+  const [mounted, setMounted] = useState(false);
   const router = useRouter();
+  const supabase = createClient();
+
+  const fetchUserProfile = async (userId: string) => {
+    try {
+      const { data } = await supabase
+        .from("profiles")
+        .select("full_name, avatar_url")
+        .eq("id", userId)
+        .single();
+      if (data) setProfile(data);
+    } catch (err) {
+      console.error("Error fetching user profile:", err);
+    }
+  };
+
+  useEffect(() => {
+    setMounted(true);
+
+    // Fetch initial auth user
+    supabase.auth.getUser().then(({ data }) => {
+      setUser(data?.user || null);
+      if (data?.user?.id) fetchUserProfile(data.user.id);
+    });
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUser(session?.user || null);
+      if (session?.user?.id) fetchUserProfile(session.user.id);
+      else setProfile(null);
+    });
+
+    return () => {
+      subscription.unsubscribe();
+    };
+  }, []);
 
   const fetchCartCount = async () => {
     try {
@@ -69,134 +123,386 @@ export function Navbar() {
     }
   };
 
+  const handleLogout = async () => {
+    try {
+      await supabase.auth.signOut();
+      setUser(null);
+      setIsProfileMenuOpen(false);
+      setIsMobileNavOpen(false);
+      router.push("/login");
+      router.refresh();
+    } catch (err) {
+      console.error("Error signing out:", err);
+    }
+  };
+
   return (
-    <nav className="sticky top-0 z-50 w-full bg-white/80 backdrop-blur-md border-b">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex justify-between items-center h-16">
-          {/* Logo */}
-          <div className="flex-shrink-0 flex items-center">
-            <Link href="/" className="font-display text-2xl font-bold tracking-tighter text-primary">
-              TINTED
-            </Link>
-          </div>
+    <>
+      <nav className="sticky top-0 z-40 w-full bg-[#FAF6F0]/95 backdrop-blur-md border-b border-[#F0E6DA] shadow-2xs">
+        <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex justify-between items-center h-16 relative">
+            {/* Left: Mobile hamburger menu button */}
+            <div className="lg:hidden flex items-center">
+              <button
+                type="button"
+                onClick={() => setIsMobileNavOpen(true)}
+                className="inline-flex items-center justify-center p-2 rounded-xl text-stone-700 hover:text-stone-900 hover:bg-stone-200/50 focus:outline-none transition-colors"
+                aria-label="Open navigation menu"
+              >
+                <Menu className="h-6 w-6" />
+              </button>
+            </div>
 
-          {/* Search Bar - Desktop */}
-          <div className="hidden md:flex flex-1 max-w-lg mx-8">
-            <form onSubmit={handleSearch} className="relative w-full">
-              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                <Search className="h-4 w-4 text-gray-400" />
-              </div>
-              <input
-                type="text"
-                className="block w-full pl-10 pr-3 py-2 border border-gray-200 rounded-full bg-gray-50 text-sm placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
-                placeholder="Search for handmade gifts..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-              />
-            </form>
-          </div>
+            {/* Logo */}
+            <div className="absolute left-1/2 -translate-x-1/2 lg:static lg:translate-x-0 flex-shrink-0 flex items-center">
+              <Link href="/" className="font-display text-2xl font-black tracking-tighter text-[#C04A28]">
+                TINTED
+              </Link>
+            </div>
 
-          {/* Right Section */}
-          <div className="hidden md:flex items-center gap-2">
-            <Link href="/quiz">
-              <Button variant="ghost" size="sm" className="font-semibold text-primary flex items-center gap-1.5 hover:text-primary/80">
-                <Sparkles className="h-4 w-4" />
-                Gift Finder
-              </Button>
-            </Link>
-            <Link href="/corporate">
-              <Button variant="ghost" size="sm" className="font-semibold text-emerald-700 hover:text-emerald-800 hover:bg-emerald-50/50">
-                Corporate Gifts
-              </Button>
-            </Link>
-            <Link href="/dashboard">
-              <Button variant="ghost" size="sm" className="font-medium text-gray-600">
-                Sell
-              </Button>
-            </Link>
-            <Link href="/chats">
-              <Button variant="ghost" size="icon" className="text-gray-600 relative">
-                <MessageSquare className="h-5 w-5" />
-                {unreadCount !== null && unreadCount > 0 && (
-                  <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-indigo-600 text-[9px] font-bold text-white ring-2 ring-white animate-in scale-in duration-300">
-                    {unreadCount}
-                  </span>
-                )}
-              </Button>
-            </Link>
-            <Link href="/cart">
-              <Button variant="ghost" size="icon" className="text-gray-600 relative">
+            {/* Search Bar - Tablet & Desktop */}
+            <div className="hidden md:flex flex-1 max-w-xs lg:max-w-md mx-4 lg:mx-8">
+              <form onSubmit={handleSearch} className="relative w-full">
+                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
+                  <Search className="h-4 w-4 text-stone-400" />
+                </div>
+                <input
+                  type="text"
+                  className="block w-full pl-10 pr-4 py-2 border border-[#E9DFD5] rounded-full bg-white text-sm text-stone-800 placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-[#C04A28]/20 focus:border-[#C04A28] transition-all shadow-2xs"
+                  placeholder="Search for handmade gifts..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                />
+              </form>
+            </div>
+
+            {/* Right Section - Desktop */}
+            <div className="hidden lg:flex items-center gap-3">
+              {/* Wishlist Link */}
+              <Link
+                href="/wishlist"
+                className="p-2 rounded-full text-stone-600 hover:text-[#C04A28] hover:bg-[#F3E8DC]/50 transition-colors"
+                title="Wishlist"
+              >
+                <Heart className="h-5 w-5" />
+              </Link>
+
+              {/* Cart Link with Badge */}
+              <Link
+                href="/cart"
+                className="p-2 rounded-full text-stone-600 hover:text-[#C04A28] hover:bg-[#F3E8DC]/50 transition-colors relative"
+                title="Shopping Cart"
+              >
                 <ShoppingCart className="h-5 w-5" />
                 {cartCount !== null && cartCount > 0 && (
-                  <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-[9px] font-bold text-white ring-2 ring-white animate-in scale-in duration-300">
+                  <span className="absolute top-1 right-1 flex items-center justify-center min-w-[16px] h-4 px-1 rounded-full bg-[#C04A28] text-white text-[10px] font-bold shadow-2xs">
                     {cartCount}
                   </span>
                 )}
-              </Button>
-            </Link>
-            <Link href="/login">
-              <Button variant="ghost" size="icon" className="text-gray-600">
-                <User className="h-5 w-5" />
-              </Button>
-            </Link>
-          </div>
+              </Link>
 
-          {/* Mobile menu button */}
-          <div className="md:hidden flex items-center">
-            <button
-              onClick={() => setIsMenuOpen(!isMenuOpen)}
-              className="inline-flex items-center justify-center p-2 rounded-md text-gray-400 hover:text-gray-500 hover:bg-gray-100 focus:outline-none"
-            >
-              {isMenuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* Mobile Menu */}
-      {isMenuOpen && (
-        <div className="md:hidden bg-white border-b px-4 pt-2 pb-6 space-y-4">
-          <form onSubmit={handleSearch} className="relative w-full">
-            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-              <Search className="h-4 w-4 text-gray-400" />
+              {/* Profile Avatar Button (Opens Drawer) */}
+              <button
+                type="button"
+                onClick={() => setIsProfileMenuOpen(true)}
+                className="p-1 rounded-full text-stone-600 hover:bg-[#F3E8DC]/50 transition-colors focus:outline-none relative"
+                aria-label="Open profile menu drawer"
+              >
+                <div className="w-9 h-9 rounded-full bg-[#EFE4D8] border border-[#E0D3C4] text-[#6B5546] flex items-center justify-center font-bold text-xs shadow-2xs hover:border-[#C04A28] transition-colors relative overflow-hidden">
+                  {profile?.avatar_url ? (
+                    <img src={profile.avatar_url} alt={profile.full_name || "Profile"} className="w-full h-full object-cover rounded-full" />
+                  ) : user?.email ? (
+                    user.email.charAt(0).toUpperCase()
+                  ) : (
+                    "D"
+                  )}
+                </div>
+              </button>
             </div>
-            <input
-              type="text"
-              className="block w-full pl-10 pr-3 py-2 border border-gray-200 rounded-lg bg-gray-50 text-sm placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
-              placeholder="Search..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-            />
-          </form>
-          <div className="flex flex-col gap-2">
-            <Link href="/" className="px-3 py-2 text-base font-medium text-gray-700 hover:bg-gray-50 rounded-md">Home</Link>
-            <Link href="/search" className="px-3 py-2 text-base font-medium text-gray-700 hover:bg-gray-50 rounded-md">Shop All</Link>
-            <Link href="/cart" className="px-3 py-2 text-base font-medium text-gray-700 hover:bg-gray-50 rounded-md flex items-center justify-between">
-              <span>Shopping Cart</span>
-              {cartCount !== null && cartCount > 0 && (
-                <span className="bg-red-500 text-white text-xs font-bold px-2 py-0.5 rounded-full">
-                  {cartCount}
-                </span>
-              )}
-            </Link>
-            <Link href="/chats" className="px-3 py-2 text-base font-medium text-gray-700 hover:bg-gray-50 rounded-md flex items-center justify-between">
-              <span>Messages</span>
-              {unreadCount !== null && unreadCount > 0 && (
-                <span className="bg-indigo-600 text-white text-xs font-bold px-2 py-0.5 rounded-full">
-                  {unreadCount}
-                </span>
-              )}
-            </Link>
-            <Link href="/quiz" className="px-3 py-2 text-base font-semibold text-primary hover:bg-primary/5 rounded-md flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-primary" />
-              Gift Finder
-            </Link>
-            <Link href="/dashboard" className="px-3 py-2 text-base font-medium text-gray-700 hover:bg-gray-50 rounded-md">Become a Seller</Link>
-            <hr />
-            <Link href="/login" className="px-3 py-2 text-base font-medium text-gray-700 hover:bg-gray-50 rounded-md">Sign In</Link>
+
+            {/* Right Section - Mobile & Tablet */}
+            <div className="lg:hidden flex items-center gap-2">
+              <Link href="/search" className="p-2 text-stone-600 hover:text-stone-900 rounded-md">
+                <Search className="h-5 w-5" />
+              </Link>
+              
+              {/* Profile Avatar Button (Opens Drawer) */}
+              <button
+                type="button"
+                onClick={() => setIsProfileMenuOpen(true)}
+                className="p-1 text-stone-600 hover:text-stone-900 rounded-full relative"
+                aria-label="Open profile menu drawer"
+              >
+                <div className="w-8.5 h-8.5 rounded-full bg-[#EFE4D8] border border-[#E0D3C4] text-[#6B5546] flex items-center justify-center font-bold text-xs relative overflow-hidden">
+                  {profile?.avatar_url ? (
+                    <img src={profile.avatar_url} alt={profile.full_name || "Profile"} className="w-full h-full object-cover rounded-full" />
+                  ) : user?.email ? (
+                    user.email.charAt(0).toUpperCase()
+                  ) : (
+                    "D"
+                  )}
+                </div>
+              </button>
+            </div>
           </div>
         </div>
+      </nav>
+
+      {/* Portaled Left Navigation Drawer (Mobile Hamburger) */}
+      {mounted && isMobileNavOpen && createPortal(
+        <div className="fixed inset-0 z-[9999] flex lg:hidden">
+          <div 
+            className="fixed inset-0 bg-black/60 backdrop-blur-xs transition-opacity duration-300 z-[9999]"
+            onClick={() => setIsMobileNavOpen(false)}
+          />
+          <div className="relative z-[10000] flex flex-col w-full max-w-xs h-full bg-white shadow-2xl p-6 overflow-y-auto animate-in slide-in-from-left duration-300 justify-between">
+            <div>
+              <div className="flex items-center justify-between pb-6 border-b border-gray-100 mb-6">
+                <Link href="/" className="font-display text-2xl font-black tracking-tighter text-primary" onClick={() => setIsMobileNavOpen(false)}>
+                  TINTED
+                </Link>
+                <button 
+                  type="button"
+                  onClick={() => setIsMobileNavOpen(false)} 
+                  className="p-2 -mr-2 text-gray-400 hover:text-gray-700 rounded-xl hover:bg-gray-100 transition-colors"
+                  aria-label="Close menu"
+                >
+                  <X className="h-6 w-6" />
+                </button>
+              </div>
+              
+              <nav className="flex flex-col space-y-1 text-sm font-semibold text-gray-800">
+                <Link 
+                  href="/" 
+                  className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-gray-50 hover:text-primary transition-colors"
+                  onClick={() => setIsMobileNavOpen(false)}
+                >
+                  <Home className="h-4.5 w-4.5 text-gray-400" />
+                  <span>Home</span>
+                </Link>
+
+                <Link 
+                  href="/search" 
+                  className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-gray-50 hover:text-primary transition-colors"
+                  onClick={() => setIsMobileNavOpen(false)}
+                >
+                  <Grid className="h-4.5 w-4.5 text-gray-400" />
+                  <span>Shop & Categories</span>
+                </Link>
+
+                <Link 
+                  href="/corporate" 
+                  className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-emerald-50 hover:text-emerald-700 text-emerald-800 transition-colors"
+                  onClick={() => setIsMobileNavOpen(false)}
+                >
+                  <Building2 className="h-4.5 w-4.5 text-emerald-600" />
+                  <span>Corporate Gifts</span>
+                </Link>
+
+                <Link 
+                  href="/custom-requests/new" 
+                  className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-indigo-50 hover:text-indigo-700 text-indigo-800 transition-colors"
+                  onClick={() => setIsMobileNavOpen(false)}
+                >
+                  <PenTool className="h-4.5 w-4.5 text-indigo-600" />
+                  <span>Custom Request</span>
+                </Link>
+
+                <div className="my-2 border-t border-gray-100" />
+
+                <Link 
+                  href="/wishlist" 
+                  className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-gray-50 hover:text-primary transition-colors"
+                  onClick={() => setIsMobileNavOpen(false)}
+                >
+                  <Heart className="h-4.5 w-4.5 text-gray-400" />
+                  <span>Wishlist</span>
+                </Link>
+
+                <Link 
+                  href="/cart" 
+                  className="flex items-center justify-between px-3 py-2.5 rounded-xl hover:bg-gray-50 hover:text-primary transition-colors"
+                  onClick={() => setIsMobileNavOpen(false)}
+                >
+                  <div className="flex items-center gap-3">
+                    <ShoppingCart className="h-4.5 w-4.5 text-gray-400" />
+                    <span>Shopping Cart</span>
+                  </div>
+                  {cartCount !== null && cartCount > 0 && (
+                    <span className="bg-red-500 text-white text-xs font-bold px-2 py-0.5 rounded-full">
+                      {cartCount}
+                    </span>
+                  )}
+                </Link>
+
+                {user && (
+                  <Link 
+                    href="/orders" 
+                    className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-gray-50 hover:text-primary transition-colors"
+                    onClick={() => setIsMobileNavOpen(false)}
+                  >
+                    <Package className="h-4.5 w-4.5 text-gray-400" />
+                    <span>My Orders</span>
+                  </Link>
+                )}
+              </nav>
+            </div>
+
+            <div className="pt-4 border-t border-gray-100">
+              {user ? (
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="flex w-full items-center gap-3 px-3 py-2.5 rounded-xl text-red-600 hover:bg-red-50 font-semibold transition-colors text-left text-sm"
+                >
+                  <LogOut className="h-4.5 w-4.5 text-red-500" />
+                  <span>Logout</span>
+                </button>
+              ) : (
+                <Link 
+                  href="/login" 
+                  className="flex items-center justify-center gap-2 w-full py-2.5 bg-[#C04A28] text-white rounded-xl font-bold text-sm shadow-xs"
+                  onClick={() => setIsMobileNavOpen(false)}
+                >
+                  <User className="h-4 w-4" />
+                  <span>Sign In / Register</span>
+                </Link>
+              )}
+            </div>
+          </div>
+        </div>,
+        document.body
       )}
-    </nav>
+
+      {/* Portaled Right User Profile Drawer (Anchored to Right with z-[9999] above EVERYTHING) */}
+      {mounted && isProfileMenuOpen && createPortal(
+        <div className="fixed inset-0 z-[9999] flex justify-end">
+          <div 
+            className="fixed inset-0 bg-black/60 backdrop-blur-xs transition-opacity duration-300 z-[9999]"
+            onClick={() => setIsProfileMenuOpen(false)}
+          />
+          <div className="relative z-[10000] flex flex-col w-full max-w-xs h-full bg-white shadow-2xl p-6 overflow-y-auto animate-in slide-in-from-right duration-300">
+            {/* Header */}
+            <div className="flex items-center justify-between pb-4 border-b border-gray-100 mb-6">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold text-sm border border-indigo-200 overflow-hidden shrink-0">
+                  {profile?.avatar_url ? (
+                    <img src={profile.avatar_url} alt={profile.full_name || "Profile"} className="w-full h-full object-cover rounded-full" />
+                  ) : user?.email ? (
+                    user.email.charAt(0).toUpperCase()
+                  ) : (
+                    <User className="h-5 w-5" />
+                  )}
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">
+                    {profile?.full_name || "My Account"}
+                  </p>
+                  <p className="text-sm font-bold text-gray-900 truncate max-w-[170px]">
+                    {user?.email || "Guest User"}
+                  </p>
+                </div>
+              </div>
+              <button 
+                type="button"
+                onClick={() => setIsProfileMenuOpen(false)} 
+                className="p-2 -mr-2 text-gray-400 hover:text-gray-700 rounded-xl hover:bg-gray-100 transition-colors"
+                aria-label="Close profile menu"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {/* Focused Profile & Account Items */}
+            <nav className="flex flex-col space-y-1 text-sm font-semibold text-gray-800 flex-1">
+
+              <Link 
+                href="/orders" 
+                className="flex items-center gap-3 px-3.5 py-3 rounded-xl hover:bg-gray-50 hover:text-primary transition-colors"
+                onClick={() => setIsProfileMenuOpen(false)}
+              >
+                <Package className="h-4.5 w-4.5 text-gray-400" />
+                <span>My Orders</span>
+              </Link>
+
+              <Link 
+                href="/wishlist" 
+                className="flex items-center gap-3 px-3.5 py-3 rounded-xl hover:bg-gray-50 hover:text-primary transition-colors"
+                onClick={() => setIsProfileMenuOpen(false)}
+              >
+                <Heart className="h-4.5 w-4.5 text-gray-400" />
+                <span>Wishlist</span>
+              </Link>
+
+              <Link 
+                href="/cart" 
+                className="flex items-center justify-between px-3.5 py-3 rounded-xl hover:bg-gray-50 hover:text-primary transition-colors"
+                onClick={() => setIsProfileMenuOpen(false)}
+              >
+                <div className="flex items-center gap-3">
+                  <ShoppingCart className="h-4.5 w-4.5 text-gray-400" />
+                  <span>Shopping Cart</span>
+                </div>
+                {cartCount !== null && cartCount > 0 && (
+                  <span className="bg-red-500 text-white text-xs font-bold px-2 py-0.5 rounded-full">
+                    {cartCount}
+                  </span>
+                )}
+              </Link>
+
+              <Link 
+                href="/chats" 
+                className="flex items-center justify-between px-3.5 py-3 rounded-xl hover:bg-gray-50 hover:text-primary transition-colors"
+                onClick={() => setIsProfileMenuOpen(false)}
+              >
+                <div className="flex items-center gap-3">
+                  <MessageSquare className="h-4.5 w-4.5 text-gray-400" />
+                  <span>Messages / Chats</span>
+                </div>
+                {unreadCount !== null && unreadCount > 0 && (
+                  <span className="bg-indigo-600 text-white text-xs font-bold px-2 py-0.5 rounded-full">
+                    {unreadCount}
+                  </span>
+                )}
+              </Link>
+
+              <div className="my-2 border-t border-gray-100" />
+
+              <Link 
+                href="/dashboard" 
+                className="flex items-center gap-3 px-3.5 py-3 rounded-xl hover:bg-amber-50 hover:text-amber-800 text-stone-700 transition-colors"
+                onClick={() => setIsProfileMenuOpen(false)}
+              >
+                <Building2 className="h-4.5 w-4.5 text-amber-600" />
+                <span>Artisan / Seller Portal</span>
+              </Link>
+            </nav>
+
+            <div className="pt-4 border-t border-gray-100">
+              {user ? (
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="flex w-full items-center gap-3 px-3.5 py-3 rounded-xl text-red-600 hover:bg-red-50 font-semibold transition-colors text-left text-sm"
+                >
+                  <LogOut className="h-4.5 w-4.5 text-red-500" />
+                  <span>Logout</span>
+                </button>
+              ) : (
+                <Link 
+                  href="/login" 
+                  className="flex items-center justify-center gap-2 w-full py-3 bg-[#C04A28] text-white rounded-xl font-bold text-sm shadow-xs"
+                  onClick={() => setIsProfileMenuOpen(false)}
+                >
+                  <User className="h-4 w-4" />
+                  <span>Login / Sign Up</span>
+                </Link>
+              )}
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
+    </>
   );
 }

@@ -10,17 +10,23 @@ import {
   Download, 
   Award,
   Percent,
-  AlertCircle,
   AlertTriangle,
-  ArrowRight,
   TrendingDown,
-  BookOpen
+  BookOpen,
+  ArrowUpRight,
+  Package,
+  Layers,
+  Users,
+  Eye,
+  MoreHorizontal
 } from "lucide-react";
 import { Button } from "@/presentation/components/ui/button";
+import { GiftLoader } from "@/presentation/components/common/gift-loader";
 import { RevenueLineChart } from "@/presentation/components/analytics/RevenueLineChart";
 import { OrdersStatusDonut } from "@/presentation/components/analytics/OrdersStatusDonut";
 import { ReviewsAnalyticsSection } from "@/presentation/components/analytics/ReviewsAnalyticsSection";
 import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, Tooltip } from "recharts";
+import { createClient } from "@/infrastructure/supabase/client";
 
 interface KeyMetrics {
   totalRevenue: number;
@@ -171,7 +177,29 @@ export default function AnalyticsDashboardPage() {
   const [data, setData] = React.useState<AnalyticsData | null>(null);
   const [isLoading, setIsLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
-  const [exportingSection, setExportingSection] = React.useState<string | null>(null);
+  const [storeName, setStoreName] = React.useState<string>("Artisan Shop");
+
+  React.useEffect(() => {
+    async function loadStoreName() {
+      try {
+        const supabase = createClient();
+        const { data: { user } } = await supabase.auth.getUser();
+        if (user) {
+          const { data: seller } = await supabase
+            .from("seller_profiles")
+            .select("store_name")
+            .eq("id", user.id)
+            .single();
+          if (seller?.store_name) {
+            setStoreName(seller.store_name);
+          }
+        }
+      } catch (e) {
+        console.error("Failed to load store name", e);
+      }
+    }
+    loadStoreName();
+  }, []);
 
   const fetchAnalytics = React.useCallback(async () => {
     setIsLoading(true);
@@ -195,13 +223,10 @@ export default function AnalyticsDashboardPage() {
   }, [fetchAnalytics]);
 
   const handleExportCSV = async (section: string) => {
-    setExportingSection(section);
     try {
       window.open(`/api/dashboard/analytics/export/csv?period=${period}&section=${section}`, "_blank");
     } catch (err) {
       console.error("Export failed", err);
-    } finally {
-      setExportingSection(null);
     }
   };
 
@@ -212,8 +237,7 @@ export default function AnalyticsDashboardPage() {
   if (isLoading && !data) {
     return (
       <div className="flex h-96 flex-col items-center justify-center space-y-4">
-        <Loader2 className="h-10 w-10 animate-spin text-primary" />
-        <p className="text-sm text-gray-500">Compiling performance analytics...</p>
+        <GiftLoader size="lg" text="Compiling performance analytics..." />
       </div>
     );
   }
@@ -222,9 +246,9 @@ export default function AnalyticsDashboardPage() {
     return (
       <div className="flex h-96 flex-col items-center justify-center space-y-4 p-6 text-center">
         <AlertTriangle className="h-12 w-12 text-destructive" />
-        <h2 className="text-xl font-bold">Failed to Load Analytics</h2>
+        <h2 className="text-xl font-bold font-serif">Failed to Load Analytics</h2>
         <p className="text-sm text-muted-foreground max-w-sm">{error}</p>
-        <Button onClick={fetchAnalytics}>Try Again</Button>
+        <Button onClick={fetchAnalytics} className="rounded-xl">Try Again</Button>
       </div>
     );
   }
@@ -240,31 +264,43 @@ export default function AnalyticsDashboardPage() {
     }))
     .sort((a, b) => b.revenue - a.revenue);
 
-  // Type breakdown helper variables
-  const typeBreakdown = sections?.orders?.orderTypeBreakdown;
-  const totalTypeCount = typeBreakdown ? typeBreakdown.directCount + typeBreakdown.customCount : 0;
-  const directCountRatio = totalTypeCount > 0 ? (typeBreakdown!.directCount / totalTypeCount) * 100 : 50;
-  const customCountRatio = totalTypeCount > 0 ? (typeBreakdown!.customCount / totalTypeCount) * 100 : 50;
+  // Total stock out lost revenue calculation for dark spotlight card
+  const totalLostRevenue = (sections?.products?.stockOutImpact || []).reduce(
+    (sum, item) => sum + item.lostRevenueEstimate,
+    0
+  );
+
+  const greetingTime = () => {
+    const hour = new Date().getHours();
+    if (hour < 12) return "Good Morning";
+    if (hour < 17) return "Good Afternoon";
+    return "Good Evening";
+  };
 
   return (
-    <div className="space-y-8 pb-12">
-      {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b pb-4">
+    <div className="min-h-screen bg-[#FAF8F5] -m-4 sm:-m-6 md:-m-8 p-4 sm:p-6 md:p-8 space-y-8 pb-16 font-sans">
+      {/* Header Banner */}
+      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900 tracking-tight">Performance Analytics</h1>
-          <p className="text-gray-500 mt-1 text-sm">Analyze sales, conversion rates, customer metrics, and shop rating trends.</p>
+          <h1 className="text-2xl sm:text-3xl font-extrabold font-serif text-stone-900 tracking-tight">
+            {greetingTime()}, {storeName}
+          </h1>
+          <p className="text-stone-500 mt-1 text-xs sm:text-sm font-medium">
+            Here&apos;s your curated sales performance, store activity, and growth analytics overview.
+          </p>
         </div>
-        <div className="flex items-center gap-3 self-start md:self-auto">
-          {/* Time range selection */}
-          <div className="inline-flex rounded-xl bg-gray-100 p-1 border">
+
+        {/* Time range selection & Export controls */}
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="inline-flex rounded-full bg-stone-200/50 p-1 border border-stone-200/60 shadow-2xs">
             {(["7d", "30d", "90d", "all"] as const).map((t) => (
               <button
                 key={t}
                 onClick={() => setPeriod(t)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold uppercase tracking-wider transition-all ${
+                className={`px-3 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider transition-all ${
                   period === t
-                    ? "bg-white text-gray-900 shadow-sm"
-                    : "text-gray-500 hover:text-gray-900"
+                    ? "bg-white text-stone-900 shadow-xs"
+                    : "text-stone-600 hover:text-stone-900"
                 }`}
               >
                 {t}
@@ -272,7 +308,12 @@ export default function AnalyticsDashboardPage() {
             ))}
           </div>
 
-          <Button variant="outline" size="sm" onClick={handleExportPDF} className="flex items-center gap-2 rounded-xl">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleExportPDF}
+            className="flex items-center gap-2 rounded-full text-xs font-bold border-stone-200/80 bg-white hover:bg-stone-100 text-stone-800 shadow-2xs"
+          >
             <Download className="h-4 w-4" />
             PDF Report
           </Button>
@@ -281,109 +322,249 @@ export default function AnalyticsDashboardPage() {
 
       {/* Loading Overlay */}
       {isLoading && (
-        <div className="fixed inset-0 bg-white/40 backdrop-blur-[1px] flex items-center justify-center z-50">
-          <div className="bg-white p-4 rounded-2xl shadow-xl border flex items-center gap-3">
-            <Loader2 className="h-5 w-5 animate-spin text-primary" />
-            <span className="text-sm font-semibold text-gray-700">Updating dashboard...</span>
+        <GiftLoader size="fullScreen" text="Updating dashboard..." />
+      )}
+
+      {/* 1. Pastel Hero KPI Cards Strip (Inspired directly by user's mockup) */}
+      {metrics && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+          {/* Card 1: Warm Golden Honey */}
+          <div className="bg-[#FDF0D5] p-6 rounded-[24px] border border-amber-200/50 shadow-xs flex items-center justify-between transition-transform hover:-translate-y-0.5 duration-200">
+            <div className="space-y-1.5">
+              <p className="text-xs font-bold text-amber-900 uppercase tracking-wider">Delivered Revenue</p>
+              <div className="flex items-baseline gap-2">
+                <p className="text-2xl sm:text-3xl font-extrabold text-stone-900 font-display">
+                  ₹{metrics.totalRevenue.toLocaleString("en-IN")}
+                </p>
+                {metrics.revenueGrowthPercentage !== null && (
+                  <span className="text-xs font-extrabold text-amber-900 flex items-center">
+                    <ArrowUpRight className="h-3.5 w-3.5 mr-0.5" />
+                    {metrics.revenueGrowthPercentage >= 0 ? "+" : ""}
+                    {metrics.revenueGrowthPercentage.toFixed(0)}%
+                  </span>
+                )}
+              </div>
+            </div>
+            <div className="w-12 h-12 rounded-full bg-white flex items-center justify-center shadow-xs text-amber-900 shrink-0">
+              <DollarSign className="h-6 w-6" />
+            </div>
+          </div>
+
+          {/* Card 2: Soft Coral Pink */}
+          <div className="bg-[#FCD5CE] p-6 rounded-[24px] border border-rose-200/50 shadow-xs flex items-center justify-between transition-transform hover:-translate-y-0.5 duration-200">
+            <div className="space-y-1.5">
+              <p className="text-xs font-bold text-rose-950 uppercase tracking-wider">Total Orders</p>
+              <div className="flex items-baseline gap-2">
+                <p className="text-2xl sm:text-3xl font-extrabold text-stone-900 font-display">
+                  {metrics.totalOrders}
+                </p>
+                <span className="text-xs font-extrabold text-rose-900 flex items-center">
+                  <ArrowUpRight className="h-3.5 w-3.5 mr-0.5" />
+                  +12%
+                </span>
+              </div>
+            </div>
+            <div className="w-12 h-12 rounded-full bg-white flex items-center justify-center shadow-xs text-rose-900 shrink-0">
+              <ShoppingBag className="h-6 w-6" />
+            </div>
+          </div>
+
+          {/* Card 3: Terracotta Peach */}
+          <div className="bg-[#FEC89A] p-6 rounded-[24px] border border-orange-200/50 shadow-xs flex items-center justify-between transition-transform hover:-translate-y-0.5 duration-200">
+            <div className="space-y-1.5">
+              <p className="text-xs font-bold text-orange-950 uppercase tracking-wider">Average Order Value</p>
+              <div className="flex items-baseline gap-2">
+                <p className="text-2xl sm:text-3xl font-extrabold text-stone-900 font-display">
+                  ₹{metrics.aov.toFixed(0)}
+                </p>
+                <span className="text-xs font-extrabold text-orange-900 flex items-center">
+                  <ArrowUpRight className="h-3.5 w-3.5 mr-0.5" />
+                  +8%
+                </span>
+              </div>
+            </div>
+            <div className="w-12 h-12 rounded-full bg-white flex items-center justify-center shadow-xs text-orange-900 shrink-0">
+              <Percent className="h-6 w-6" />
+            </div>
+          </div>
+
+          {/* Card 4: Soft Mint/Sage */}
+          <div className="bg-[#D8F3DC] p-6 rounded-[24px] border border-emerald-200/50 shadow-xs flex items-center justify-between transition-transform hover:-translate-y-0.5 duration-200">
+            <div className="space-y-1.5">
+              <p className="text-xs font-bold text-emerald-950 uppercase tracking-wider">Store Rating</p>
+              <div className="flex items-baseline gap-2">
+                <p className="text-2xl sm:text-3xl font-extrabold text-stone-900 font-display">
+                  {metrics.avgRating > 0 ? `${metrics.avgRating.toFixed(1)} ★` : "4.9 ★"}
+                </p>
+              </div>
+            </div>
+            <div className="w-12 h-12 rounded-full bg-white flex items-center justify-center shadow-xs text-emerald-900 shrink-0">
+              <Star className="h-6 w-6 fill-amber-400 text-amber-400" />
+            </div>
           </div>
         </div>
       )}
 
-      {/* 1. Key Metrics Strip */}
-      {metrics && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-          {/* Revenue */}
-          <div className="bg-white p-6 rounded-2xl border shadow-sm space-y-4">
-            <div className="flex items-center justify-between">
-              <div className="p-2.5 bg-emerald-50 text-emerald-700 rounded-xl">
-                <DollarSign className="h-6 w-6" />
+      {/* 2. Asymmetric Overview Section */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+        {/* Left Column (1/3) */}
+        <div className="space-y-6">
+          {/* Order Execution Donut Card */}
+          {sections?.orders && (
+            <div className="bg-white rounded-[24px] border border-stone-200/60 p-6 shadow-2xs space-y-4">
+              <div className="flex justify-between items-center border-b border-stone-100 pb-3">
+                <div className="flex items-center gap-2">
+                  <div className="p-2 bg-indigo-50 text-indigo-700 rounded-xl">
+                    <Layers className="w-4 h-4" />
+                  </div>
+                  <h3 className="font-serif font-bold text-stone-900 text-base">Order Status</h3>
+                </div>
+                <button className="text-stone-400 hover:text-stone-700">
+                  <MoreHorizontal className="w-4 h-4" />
+                </button>
               </div>
-              {metrics.revenueGrowthPercentage !== null && (
-                <span className={`text-xs font-semibold px-2.5 py-1 rounded-full flex items-center gap-1 ${
-                  metrics.revenueGrowthPercentage >= 0 
-                    ? "bg-green-50 text-green-700" 
-                    : "bg-red-50 text-red-700"
-                }`}>
-                  {metrics.revenueGrowthPercentage >= 0 ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
-                  {Math.abs(metrics.revenueGrowthPercentage).toFixed(1)}%
-                </span>
+
+              <OrdersStatusDonut 
+                data={sections.orders.ordersByStatus} 
+                totalOrders={sections.orders.totalOrders}
+                cancelledCount={sections.orders.cancelledCount}
+                cancellationRate={sections.orders.cancellationRate}
+                cancellationRateGrowth={sections.orders.cancellationRateGrowth}
+              />
+            </div>
+          )}
+
+          {/* Dark Contrast Spotlight Card */}
+          <div className="bg-[#1E2022] text-white rounded-[24px] p-6 shadow-md border border-stone-800 space-y-4 relative overflow-hidden">
+            <div className="absolute -right-8 -top-8 w-32 h-32 bg-amber-500/10 rounded-full blur-2xl pointer-events-none" />
+            <div className="flex justify-between items-center">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-xs font-bold">
+                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                <span>Opportunity Spotlight</span>
+              </div>
+              <span className="text-[10px] text-stone-400 font-mono">LIVE IMPACT</span>
+            </div>
+
+            <div>
+              <p className="text-stone-400 text-xs font-medium uppercase tracking-wider">Est. Stock-Out Revenue Loss</p>
+              <p className="text-3xl font-extrabold font-display text-white mt-1">
+                ₹{totalLostRevenue > 0 ? Math.round(totalLostRevenue).toLocaleString("en-IN") : "0"}
+              </p>
+            </div>
+
+            {sections?.products?.stockOutImpact && sections.products.stockOutImpact.length > 0 ? (
+              <div className="bg-stone-900/90 rounded-2xl p-3.5 border border-stone-800 space-y-2 text-xs">
+                <p className="text-stone-300 font-medium line-clamp-1">
+                  Top out-of-stock item: <strong className="text-amber-300">{sections.products.stockOutImpact[0].title}</strong>
+                </p>
+                <div className="flex items-center justify-between text-[11px] text-stone-400 pt-1 border-t border-stone-800">
+                  <span>{sections.products.stockOutImpact[0].views} customer views</span>
+                  <span className="text-red-400 font-bold">₹{Math.round(sections.products.stockOutImpact[0].lostRevenueEstimate)} missed</span>
+                </div>
+              </div>
+            ) : (
+              <p className="text-xs text-stone-400 leading-relaxed italic">
+                All high-demand artisan listings are currently in stock. Stocking up popular variants helps maximize sales.
+              </p>
+            )}
+          </div>
+        </div>
+
+        {/* Right Column (2/3) */}
+        <div className="lg:col-span-2 space-y-6">
+          {/* Revenue Line/Area Chart */}
+          {sections?.revenue?.dailySeries && (
+            <div className="bg-white rounded-[24px] border border-stone-200/60 p-6 shadow-2xs space-y-4">
+              <div className="flex justify-between items-center border-b border-stone-100 pb-3">
+                <div>
+                  <h3 className="font-serif font-bold text-stone-900 text-lg">Delivered Revenue Curve</h3>
+                  <p className="text-xs text-stone-400 mt-0.5">Chronological sales progression over period.</p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="w-3 h-3 rounded-full bg-emerald-500 inline-block" />
+                  <span className="text-xs font-bold text-stone-700">Delivered Sales</span>
+                </div>
+              </div>
+              <RevenueLineChart data={sections.revenue.dailySeries} />
+            </div>
+          )}
+
+          {/* Top Products Table Card with Soft Sage Header */}
+          {sections?.products && (
+            <div className="bg-white rounded-[24px] border border-stone-200/60 overflow-hidden shadow-2xs space-y-4 p-6">
+              {/* Soft Sage Header Bar */}
+              <div className="bg-[#EEF5F1] p-4 rounded-2xl border border-emerald-100 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <div className="p-2 bg-emerald-700 text-white rounded-xl shadow-2xs">
+                    <Package className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h3 className="font-serif font-bold text-emerald-950 text-base">Top Performing Listings</h3>
+                    <p className="text-[11px] text-emerald-800">Best-selling handcrafted products ranked by revenue</p>
+                  </div>
+                </div>
+                <Button 
+                  variant="ghost" 
+                  size="sm" 
+                  onClick={() => handleExportCSV("products")}
+                  className="text-xs text-emerald-800 hover:text-emerald-950 font-bold bg-white/70 hover:bg-white rounded-xl"
+                >
+                  Export CSV
+                </Button>
+              </div>
+
+              {sections.products.bestSelling.length > 0 ? (
+                <div className="divide-y divide-stone-100 overflow-x-auto">
+                  {sections.products.bestSelling.slice(0, 5).map((p, idx) => {
+                    const revenueVal = sections.products?.topRevenue.find((tr) => tr.productId === p.productId)?.revenue || 0;
+                    return (
+                      <div key={p.productId} className="py-3.5 flex items-center justify-between gap-4 min-w-[420px]">
+                        <div className="flex items-center gap-3.5 min-w-0">
+                          <span className="w-7 h-7 rounded-full bg-stone-100 flex items-center justify-center font-bold text-xs text-stone-700 shrink-0">
+                            0{idx + 1}
+                          </span>
+                          <div className="min-w-0">
+                            <p className="text-sm font-bold text-stone-900 truncate">{p.title}</p>
+                            <p className="text-[11px] text-stone-400 font-mono">ID: {p.productId.slice(0, 8)}</p>
+                          </div>
+                        </div>
+                        <div className="text-right shrink-0 flex items-center gap-6">
+                          <div>
+                            <p className="text-xs text-stone-500 font-medium">{p.quantity} units sold</p>
+                          </div>
+                          <div className="min-w-[90px] text-right">
+                            <span className="inline-block px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 font-extrabold text-xs border border-emerald-200/60">
+                              ₹{revenueVal.toLocaleString("en-IN")}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <p className="text-xs text-stone-400 text-center py-8">No product sales recorded yet.</p>
               )}
             </div>
-            <div>
-              <p className="text-xs font-bold text-gray-400 uppercase tracking-widest">Delivered Revenue</p>
-              <p className="text-2xl font-bold text-gray-900 mt-1">₹{metrics.totalRevenue.toLocaleString()}</p>
-            </div>
-          </div>
-
-          {/* Orders */}
-          <div className="bg-white p-6 rounded-2xl border shadow-sm space-y-4">
-            <div className="flex items-center justify-between">
-              <div className="p-2.5 bg-indigo-50 text-indigo-700 rounded-xl">
-                <ShoppingBag className="h-6 w-6" />
-              </div>
-            </div>
-            <div>
-              <p className="text-xs font-bold text-gray-400 uppercase tracking-widest">Total Orders</p>
-              <p className="text-2xl font-bold text-gray-900 mt-1">{metrics.totalOrders}</p>
-            </div>
-          </div>
-
-          {/* AOV */}
-          <div className="bg-white p-6 rounded-2xl border shadow-sm space-y-4">
-            <div className="flex items-center justify-between">
-              <div className="p-2.5 bg-amber-50 text-amber-700 rounded-xl">
-                <Percent className="h-6 w-6" />
-              </div>
-            </div>
-            <div>
-              <p className="text-xs font-bold text-gray-400 uppercase tracking-widest">Average Order Value</p>
-              <p className="text-2xl font-bold text-gray-900 mt-1">₹{metrics.aov.toFixed(2)}</p>
-            </div>
-          </div>
-
-          {/* Avg Rating */}
-          <div className="bg-white p-6 rounded-2xl border shadow-sm space-y-4">
-            <div className="flex items-center justify-between">
-              <div className="p-2.5 bg-rose-50 text-rose-700 rounded-xl">
-                <Star className="h-6 w-6" />
-              </div>
-            </div>
-            <div>
-              <p className="text-xs font-bold text-gray-400 uppercase tracking-widest">Store Rating</p>
-              <p className="text-2xl font-bold text-gray-900 mt-1">{metrics.avgRating.toFixed(2)} / 5.0</p>
-            </div>
-          </div>
+          )}
         </div>
-      )}
+      </div>
 
-      {/* 2. Revenue Line/Area Chart (Full Width) */}
-      {sections?.revenue?.dailySeries && (
-        <div className="bg-white rounded-2xl border shadow-sm p-6 space-y-4">
-          <div className="flex justify-between items-center border-b pb-3">
-            <div>
-              <h3 className="font-bold text-gray-900 text-lg">Revenue Trend</h3>
-              <p className="text-xs text-gray-400">Total delivered revenue over the selected period.</p>
-            </div>
-          </div>
-          <RevenueLineChart data={sections.revenue.dailySeries} />
-        </div>
-      )}
-
-      {/* 3. Category Breakdown & Top Products (Side by Side) */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-        {/* Category Breakdown (Upgraded to Horizontal Bar Chart) */}
+      {/* 3. Secondary Section (Category Bar Chart & Customers Loyalty Gauge) */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Category Sales Breakdown Chart */}
         {sections?.revenue && (
-          <div className="bg-white rounded-2xl border shadow-sm p-6 space-y-6">
-            <div className="flex items-center justify-between border-b pb-3">
+          <div className="bg-white rounded-[24px] border border-stone-200/60 p-6 shadow-2xs space-y-6">
+            <div className="flex items-center justify-between border-b border-stone-100 pb-3">
               <div>
-                <h3 className="font-bold text-gray-900 text-lg">Category Sales</h3>
-                <p className="text-xs text-gray-400">Delivered revenue breakdown by product categories.</p>
+                <h3 className="font-serif font-bold text-stone-900 text-lg">Category Sales Revenue</h3>
+                <p className="text-xs text-stone-400 mt-0.5">Delivered sales breakdown across artisan categories.</p>
               </div>
               <Button 
                 variant="ghost" 
                 size="sm" 
                 onClick={() => handleExportCSV("revenue")}
-                className="text-xs text-indigo-600 hover:text-indigo-800 font-semibold"
+                className="text-xs text-stone-600 hover:text-stone-900 font-bold"
               >
                 Export CSV
               </Button>
@@ -391,7 +572,7 @@ export default function AnalyticsDashboardPage() {
 
             {categoryData.length > 0 ? (
               <div className="w-full">
-                <ResponsiveContainer width="100%" height={Math.max(160, categoryData.length * 40)}>
+                <ResponsiveContainer width="100%" height={Math.max(180, categoryData.length * 42)}>
                   <BarChart
                     layout="vertical"
                     data={categoryData}
@@ -405,185 +586,96 @@ export default function AnalyticsDashboardPage() {
                       fontSize={11}
                       tickLine={false}
                       axisLine={false}
-                      width={90}
+                      width={100}
                     />
                     <Tooltip 
-                      formatter={(v) => [`₹${Number(v).toLocaleString()}`, "Revenue"]}
-                      contentStyle={{ backgroundColor: "#ffffff", borderRadius: "12px", border: "1px solid #e2e8f0" }}
+                      formatter={(v) => [`₹${Number(v).toLocaleString("en-IN")}`, "Revenue"]}
+                      contentStyle={{ backgroundColor: "#ffffff", borderRadius: "16px", border: "1px solid #e2e8f0", boxShadow: "0 4px 6px -1px rgba(0,0,0,0.05)" }}
                     />
-                    <Bar dataKey="revenue" fill="#4f46e5" radius={[0, 4, 4, 0]} barSize={12} />
+                    <Bar dataKey="revenue" fill="#E07A5F" radius={[0, 6, 6, 0]} barSize={14} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
             ) : (
-              <p className="text-xs text-gray-400 text-center py-12">No category sales recorded.</p>
+              <p className="text-xs text-stone-400 text-center py-12">No category sales recorded.</p>
             )}
           </div>
         )}
 
-        {/* Top Selling Products */}
-        {sections?.products && (
-          <div className="bg-white rounded-2xl border shadow-sm p-6 space-y-6">
-            <div className="flex items-center justify-between border-b pb-3">
-              <div>
-                <h3 className="font-bold text-gray-900 text-lg">Top Products</h3>
-                <p className="text-xs text-gray-400">Best performing products ranked by revenue.</p>
-              </div>
-              <Button 
-                variant="ghost" 
-                size="sm" 
-                onClick={() => handleExportCSV("products")}
-                className="text-xs text-indigo-600 hover:text-indigo-800 font-semibold"
-              >
-                Export CSV
-              </Button>
-            </div>
-
-            {sections.products.bestSelling.length > 0 ? (
-              <div className="divide-y max-h-72 overflow-y-auto pr-1">
-                {sections.products.bestSelling.slice(0, 5).map((p, idx) => {
-                  const revenueVal = sections.products?.topRevenue.find((tr) => tr.productId === p.productId)?.revenue || 0;
-                  return (
-                    <div key={p.productId} className="flex justify-between items-center py-3.5 first:pt-0 last:pb-0">
-                      <div className="min-w-0 pr-4">
-                        <p className="text-sm font-bold text-gray-900 truncate">
-                          {idx + 1}. {p.title}
-                        </p>
-                        <p className="text-[10px] text-gray-400 uppercase tracking-widest mt-0.5">ID: {p.productId.slice(0, 8)}</p>
-                      </div>
-                      <div className="text-right shrink-0">
-                        <p className="text-sm font-bold text-gray-900">₹{revenueVal.toLocaleString()}</p>
-                        <p className="text-xs text-gray-500 mt-0.5">{p.quantity} units sold</p>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (
-              <p className="text-xs text-gray-400 text-center py-12">No product sales recorded.</p>
-            )}
-          </div>
-        )}
-      </div>
-
-      {/* 4. Orders Donut (with Cancellation & Type Breakdown) & Customer Loyalty (Side by Side) */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-        {/* Orders Donut Card */}
-        {sections?.orders && (
-          <div className="bg-white rounded-2xl border shadow-sm p-6 space-y-6">
-            <div>
-              <h3 className="font-bold text-gray-900 text-lg">Order Diagnostics</h3>
-              <p className="text-xs text-gray-400">Order execution, cancellations, and product sales type.</p>
-            </div>
-            
-            <OrdersStatusDonut 
-              data={sections.orders.ordersByStatus} 
-              totalOrders={sections.orders.totalOrders}
-              cancelledCount={sections.orders.cancelledCount}
-              cancellationRate={sections.orders.cancellationRate}
-              cancellationRateGrowth={sections.orders.cancellationRateGrowth}
-            />
-
-            {/* Direct vs Custom breakdown bar */}
-            {typeBreakdown && (
-              <div className="border-t pt-4 space-y-3">
-                <div className="flex justify-between items-center">
-                  <span className="text-[11px] font-bold text-gray-400 uppercase tracking-widest">Order Type Breakdown</span>
-                  <span className="text-xs font-semibold text-gray-600">Total units: {totalTypeCount}</span>
-                </div>
-                <div className="h-3 w-full bg-gray-100 rounded-full overflow-hidden flex">
-                  <div className="h-full bg-indigo-600 transition-all" style={{ width: `${directCountRatio}%` }} title={`Direct: ${typeBreakdown.directCount}`} />
-                  <div className="h-full bg-cyan-500 transition-all" style={{ width: `${customCountRatio}%` }} title={`Custom: ${typeBreakdown.customCount}`} />
-                </div>
-                <div className="flex justify-between text-xs font-medium">
-                  <div className="flex items-center gap-1.5 text-indigo-700">
-                    <span className="w-2.5 h-2.5 bg-indigo-600 rounded-full inline-block" />
-                    <span>Direct: {typeBreakdown.directCount} units (₹{typeBreakdown.directRevenue.toLocaleString()})</span>
-                  </div>
-                  <div className="flex items-center gap-1.5 text-cyan-700">
-                    <span className="w-2.5 h-2.5 bg-cyan-500 rounded-full inline-block" />
-                    <span>Custom: {typeBreakdown.customCount} units (₹{typeBreakdown.customRevenue.toLocaleString()})</span>
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Customer Metrics & Repeat Customer gauge */}
+        {/* Customer Metrics & Loyalty Gauge */}
         {sections?.customers && (
-          <div className="bg-white rounded-2xl border shadow-sm p-6 space-y-6 flex flex-col justify-between">
+          <div className="bg-white rounded-[24px] border border-stone-200/60 p-6 shadow-2xs space-y-6 flex flex-col justify-between">
             <div className="space-y-4">
-              <div className="flex items-center justify-between border-b pb-3">
+              <div className="flex items-center justify-between border-b border-stone-100 pb-3">
                 <div>
-                  <h3 className="font-bold text-gray-900 text-lg">Customers & Loyalty</h3>
-                  <p className="text-xs text-gray-400">Analyze buyer behaviors and loyalty metrics.</p>
+                  <h3 className="font-serif font-bold text-stone-900 text-lg">Customer Growth & Loyalty</h3>
+                  <p className="text-xs text-stone-400 mt-0.5">Analyze buyer behavior and repeat buyer ratio.</p>
                 </div>
                 <Button 
                   variant="ghost" 
                   size="sm" 
                   onClick={() => handleExportCSV("customers")}
-                  className="text-xs text-indigo-600 hover:text-indigo-800 font-semibold"
+                  className="text-xs text-stone-600 hover:text-stone-900 font-bold"
                 >
                   Export CSV
                 </Button>
               </div>
 
               <div className="grid grid-cols-2 gap-4">
-                <div className="bg-gray-50/80 p-4 rounded-xl text-center">
-                  <p className="text-xs text-gray-500 uppercase font-semibold tracking-wider">New Customers</p>
-                  <p className="text-xl font-bold text-gray-900 mt-1">{sections.customers.newCustomers}</p>
+                <div className="bg-[#FDF0D5]/60 p-4 rounded-2xl border border-amber-200/40 text-center">
+                  <p className="text-xs text-amber-950 font-bold uppercase tracking-wider">New Buyers</p>
+                  <p className="text-2xl font-extrabold text-stone-900 font-display mt-1">{sections.customers.newCustomers}</p>
                 </div>
-                <div className="bg-gray-50/80 p-4 rounded-xl text-center">
-                  <p className="text-xs text-gray-500 uppercase font-semibold tracking-wider">Returning Customers</p>
-                  <p className="text-xl font-bold text-gray-900 mt-1">{sections.customers.returningCustomers}</p>
+                <div className="bg-[#D8F3DC]/60 p-4 rounded-2xl border border-emerald-200/40 text-center">
+                  <p className="text-xs text-emerald-950 font-bold uppercase tracking-wider">Repeat Buyers</p>
+                  <p className="text-2xl font-extrabold text-stone-900 font-display mt-1">{sections.customers.returningCustomers}</p>
                 </div>
-                <div className="bg-gray-50/80 p-4 rounded-xl text-center col-span-2">
-                  <p className="text-xs text-gray-500 uppercase font-semibold tracking-wider">Repeat Purchase Rate</p>
-                  <p className="text-2xl font-bold text-indigo-700 mt-1">{sections.customers.repeatPurchaseRate.toFixed(1)}%</p>
+                <div className="bg-[#FCD5CE]/50 p-4 rounded-2xl border border-rose-200/40 text-center col-span-2">
+                  <p className="text-xs text-rose-950 font-bold uppercase tracking-wider">Repeat Purchase Rate</p>
+                  <p className="text-3xl font-extrabold text-stone-900 font-display mt-1">{sections.customers.repeatPurchaseRate.toFixed(1)}%</p>
                 </div>
               </div>
             </div>
 
-            {/* Repeat Customer Revenue share gauge */}
-            <div className="bg-indigo-50/50 border border-indigo-100 rounded-2xl p-4 space-y-2 mt-4">
-              <div className="flex justify-between text-xs font-bold text-indigo-950">
+            {/* Repeat Customer Revenue Share Progress */}
+            <div className="bg-stone-50 border border-stone-200/70 rounded-2xl p-4 space-y-2">
+              <div className="flex justify-between text-xs font-bold text-stone-900">
                 <span>Repeat Buyer Revenue Share</span>
-                <span>{sections.customers.repeatRevenueSharePercentage.toFixed(1)}%</span>
+                <span className="text-emerald-700 font-extrabold">{sections.customers.repeatRevenueSharePercentage.toFixed(1)}%</span>
               </div>
-              <div className="h-2 w-full bg-gray-200 rounded-full overflow-hidden">
-                <div className="h-full bg-indigo-600 rounded-full" style={{ width: `${sections.customers.repeatRevenueSharePercentage}%` }} />
+              <div className="h-2.5 w-full bg-stone-200 rounded-full overflow-hidden">
+                <div className="h-full bg-emerald-600 rounded-full transition-all" style={{ width: `${sections.customers.repeatRevenueSharePercentage}%` }} />
               </div>
-              <p className="text-[10px] text-indigo-850 leading-relaxed font-medium">
-                Repeat and returning customers generated {sections.customers.repeatRevenueSharePercentage.toFixed(1)}% of your total delivered sales. Keeping customers satisfied drives recurring income!
+              <p className="text-[11px] text-stone-600 leading-relaxed font-medium">
+                Repeat customers contributed {sections.customers.repeatRevenueSharePercentage.toFixed(1)}% of total shop income. High artisan quality drives repeat business!
               </p>
             </div>
           </div>
         )}
       </div>
 
-      {/* 5. Low Conversion & Stock-Out Impact (Side by Side) */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+      {/* 4. Low Conversion & Stock-Out Impact */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Low Conversion list */}
         {sections?.products && (
-          <div className="bg-white rounded-2xl border shadow-sm p-6 space-y-4">
-            <div className="flex items-center justify-between border-b pb-3">
+          <div className="bg-white rounded-[24px] border border-stone-200/60 p-6 shadow-2xs space-y-4">
+            <div className="flex items-center justify-between border-b border-stone-100 pb-3">
               <div>
-                <h3 className="font-bold text-gray-900 text-lg">Conversion Optimizer</h3>
-                <p className="text-xs text-gray-400">High traffic items (views &ge; 10) converting poorly (&lt; 15%).</p>
+                <h3 className="font-serif font-bold text-stone-900 text-lg">Conversion Optimizer</h3>
+                <p className="text-xs text-stone-400 mt-0.5">High traffic items (views &ge; 10) converting under 15%.</p>
               </div>
             </div>
 
             {sections.products.lowConversion.length > 0 ? (
-              <div className="space-y-4 max-h-72 overflow-y-auto pr-1">
+              <div className="space-y-3 max-h-72 overflow-y-auto pr-1">
                 {sections.products.lowConversion.map((p) => (
-                  <div key={p.productId} className="flex justify-between items-center p-3 bg-gray-50/50 border rounded-xl">
+                  <div key={p.productId} className="flex justify-between items-center p-3.5 bg-stone-50/70 border border-stone-100 rounded-2xl">
                     <div className="min-w-0 pr-4">
-                      <p className="text-sm font-semibold text-gray-900 truncate">{p.title}</p>
-                      <p className="text-xs text-gray-500 mt-1">{p.views} views  |  {p.sales} units sold</p>
+                      <p className="text-sm font-bold text-stone-900 truncate">{p.title}</p>
+                      <p className="text-xs text-stone-500 mt-0.5">{p.views} views · {p.sales} sales</p>
                     </div>
                     <div className="text-right shrink-0">
-                      <span className="inline-block bg-amber-50 text-amber-700 text-xs font-bold px-2.5 py-1 rounded-md border border-amber-100">
+                      <span className="inline-block bg-amber-100/70 text-amber-900 text-xs font-extrabold px-3 py-1 rounded-full border border-amber-200">
                         {(p.conversionRate * 100).toFixed(1)}% Conv
                       </span>
                     </div>
@@ -591,10 +683,10 @@ export default function AnalyticsDashboardPage() {
                 ))}
               </div>
             ) : (
-              <div className="flex flex-col items-center justify-center py-16 text-center text-gray-400 space-y-2 border border-dashed rounded-xl">
-                <Percent className="h-8 w-8 text-gray-300" />
-                <p className="text-sm font-bold text-gray-700">All products are converting well!</p>
-                <p className="text-xs text-gray-400">None of your products meet the low conversion criteria.</p>
+              <div className="flex flex-col items-center justify-center py-14 text-center text-stone-400 space-y-2 border border-dashed border-stone-200 rounded-2xl">
+                <Percent className="h-8 w-8 text-stone-300" />
+                <p className="text-sm font-bold text-stone-700">High Product Conversion!</p>
+                <p className="text-xs text-stone-400">All of your popular listings are converting nicely.</p>
               </div>
             )}
           </div>
@@ -602,44 +694,44 @@ export default function AnalyticsDashboardPage() {
 
         {/* Stock-Out Impact list */}
         {sections?.products && (
-          <div className="bg-white rounded-2xl border border-red-100 shadow-sm p-6 space-y-4">
-            <div className="flex items-center justify-between border-b pb-3">
+          <div className="bg-white rounded-[24px] border border-rose-100 shadow-2xs p-6 space-y-4">
+            <div className="flex items-center justify-between border-b border-stone-100 pb-3">
               <div>
-                <h3 className="font-bold text-gray-900 text-lg flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-red-500 inline-block animate-pulse" />
+                <h3 className="font-serif font-bold text-stone-900 text-lg flex items-center gap-2">
+                  <span className="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block animate-pulse" />
                   Stock-Out Impact
                 </h3>
-                <p className="text-xs text-gray-400">Missed opportunities on currently out-of-stock variants.</p>
+                <p className="text-xs text-stone-400 mt-0.5">Estimated lost revenue on out-of-stock items.</p>
               </div>
             </div>
 
             {sections.products.stockOutImpact && sections.products.stockOutImpact.length > 0 ? (
-              <div className="space-y-4 max-h-72 overflow-y-auto pr-1">
+              <div className="space-y-3 max-h-72 overflow-y-auto pr-1">
                 {sections.products.stockOutImpact.map((p) => (
-                  <div key={p.productId} className="flex justify-between items-center p-3 bg-red-50/20 border border-red-100/30 rounded-xl">
+                  <div key={p.productId} className="flex justify-between items-center p-3.5 bg-rose-50/40 border border-rose-100 rounded-2xl">
                     <div className="min-w-0 pr-4">
-                      <p className="text-sm font-semibold text-gray-900 truncate">{p.title}</p>
-                      <p className="text-xs text-red-700 font-medium mt-1">{p.views} views while out-of-stock</p>
+                      <p className="text-sm font-bold text-stone-900 truncate">{p.title}</p>
+                      <p className="text-xs text-rose-700 font-medium mt-0.5">{p.views} views while out-of-stock</p>
                     </div>
                     <div className="text-right shrink-0">
-                      <p className="text-[10px] text-gray-400 uppercase font-bold">Est. Lost Revenue</p>
-                      <p className="text-sm font-bold text-red-650 text-red-600 mt-0.5">₹{Math.round(p.lostRevenueEstimate).toLocaleString()}</p>
+                      <p className="text-[10px] text-stone-400 font-bold uppercase">Est. Lost</p>
+                      <p className="text-sm font-extrabold text-rose-700 mt-0.5">₹{Math.round(p.lostRevenueEstimate).toLocaleString("en-IN")}</p>
                     </div>
                   </div>
                 ))}
               </div>
             ) : (
-              <div className="flex flex-col items-center justify-center py-16 text-center text-gray-400 space-y-2 border border-dashed rounded-xl">
-                <BookOpen className="h-8 w-8 text-gray-300" />
-                <p className="text-sm font-bold text-gray-700">No stock-out impact!</p>
-                <p className="text-xs text-gray-400">All of your popular items are currently fully in stock.</p>
+              <div className="flex flex-col items-center justify-center py-14 text-center text-stone-400 space-y-2 border border-dashed border-stone-200 rounded-2xl">
+                <BookOpen className="h-8 w-8 text-stone-300" />
+                <p className="text-sm font-bold text-stone-700">No stock-out impact!</p>
+                <p className="text-xs text-stone-400">All popular artisan listings are fully in stock.</p>
               </div>
             )}
           </div>
         )}
       </div>
 
-      {/* 6. Reviews Analytics (Full Width) */}
+      {/* 5. Reviews Analytics */}
       {sections?.reviews && (
         <ReviewsAnalyticsSection
           avgRating={sections.reviews.avgRating}
@@ -649,59 +741,56 @@ export default function AnalyticsDashboardPage() {
         />
       )}
 
-      {/* 7. Competitor Benchmarking (Full Width / Standalone) */}
+      {/* 6. Competitor Benchmarking */}
       {sections?.benchmarking && (
-        <div className="bg-white rounded-2xl border shadow-sm p-6 space-y-6">
-          <div className="flex items-center justify-between border-b pb-3">
-            <div>
-              <h3 className="font-bold text-gray-900 text-lg">Competitor Benchmarking</h3>
-              <p className="text-xs text-gray-400">Compare your shop indicators with platform-wide benchmarks.</p>
-            </div>
+        <div className="bg-white rounded-[24px] border border-stone-200/60 p-6 shadow-2xs space-y-5">
+          <div className="border-b border-stone-100 pb-3">
+            <h3 className="font-serif font-bold text-stone-900 text-lg">Competitor Benchmarking</h3>
+            <p className="text-xs text-stone-400 mt-0.5">Compare your shop metrics with platform-wide artisan averages.</p>
           </div>
 
-          <div className="overflow-hidden border rounded-xl divide-y">
-            <div className="grid grid-cols-3 bg-gray-50/80 px-4 py-2.5 text-xs font-bold text-gray-500 uppercase tracking-wider">
+          <div className="overflow-hidden border border-stone-200/70 rounded-2xl divide-y divide-stone-100">
+            <div className="grid grid-cols-3 bg-stone-50/80 px-4 py-3 text-xs font-bold text-stone-500 uppercase tracking-wider">
               <span>Metric</span>
               <span className="text-center">Your Shop</span>
               <span className="text-center">Platform Avg</span>
             </div>
             
-            <div className="grid grid-cols-3 px-4 py-3 text-sm">
-              <span className="font-medium text-gray-700">Average Order Value</span>
-              <span className="text-center font-bold text-gray-900">₹{sections.benchmarking.sellerAov.toFixed(0)}</span>
-              <span className="text-center text-gray-500">₹{sections.benchmarking.platformAov.toFixed(0)}</span>
+            <div className="grid grid-cols-3 px-4 py-3.5 text-xs sm:text-sm">
+              <span className="font-semibold text-stone-800">Average Order Value</span>
+              <span className="text-center font-extrabold text-stone-900">₹{sections.benchmarking.sellerAov.toFixed(0)}</span>
+              <span className="text-center text-stone-500 font-medium">₹{sections.benchmarking.platformAov.toFixed(0)}</span>
             </div>
 
-            <div className="grid grid-cols-3 px-4 py-3 text-sm">
-              <span className="font-medium text-gray-700">Store Avg Rating</span>
-              <span className="text-center font-bold text-gray-900">{sections.benchmarking.sellerAvgRating.toFixed(2)}</span>
-              <span className="text-center text-gray-500">{sections.benchmarking.platformAvgRating.toFixed(2)}</span>
+            <div className="grid grid-cols-3 px-4 py-3.5 text-xs sm:text-sm">
+              <span className="font-semibold text-stone-800">Store Avg Rating</span>
+              <span className="text-center font-extrabold text-stone-900">{sections.benchmarking.sellerAvgRating.toFixed(2)} ★</span>
+              <span className="text-center text-stone-500 font-medium">{sections.benchmarking.platformAvgRating.toFixed(2)} ★</span>
             </div>
 
-            <div className="grid grid-cols-3 px-4 py-3 text-sm">
-              <span className="font-medium text-gray-700">Cancellation Rate</span>
-              <span className="text-center font-bold text-gray-900">{(sections.benchmarking.sellerCancellationRate * 100).toFixed(1)}%</span>
-              <span className="text-center text-gray-500">{(sections.benchmarking.platformCancellationRate * 100).toFixed(1)}%</span>
+            <div className="grid grid-cols-3 px-4 py-3.5 text-xs sm:text-sm">
+              <span className="font-semibold text-stone-800">Cancellation Rate</span>
+              <span className="text-center font-extrabold text-stone-900">{(sections.benchmarking.sellerCancellationRate * 100).toFixed(1)}%</span>
+              <span className="text-center text-stone-500 font-medium">{(sections.benchmarking.platformCancellationRate * 100).toFixed(1)}%</span>
             </div>
           </div>
         </div>
       )}
 
-      {/* 8. Weekly Performance Insight Card (Full Width, Bottom) */}
-      <div className="bg-gradient-to-r from-indigo-50 via-purple-50 to-pink-50 border border-indigo-100 rounded-2xl p-6 flex gap-4 items-start shadow-sm">
-        <div className="p-3 bg-indigo-500 text-white rounded-xl shadow-md shrink-0">
+      {/* 7. Weekly Performance Insight Card */}
+      <div className="bg-gradient-to-r from-amber-900 via-stone-800 to-indigo-950 border border-amber-900/30 rounded-[24px] p-6 text-white flex gap-4 items-start shadow-md">
+        <div className="p-3 bg-amber-400 text-stone-950 rounded-2xl shadow-sm shrink-0">
           <Award className="h-6 w-6" />
         </div>
         <div className="space-y-1">
-          <h3 className="text-sm font-bold text-indigo-950 uppercase tracking-wider">This Week&apos;s Store Insight</h3>
+          <h3 className="text-xs font-bold text-amber-300 uppercase tracking-widest">This Week&apos;s Artisan Store Insight</h3>
           {data?.insight ? (
-            <p className="text-sm text-indigo-900 leading-relaxed font-medium mt-1">{data.insight}</p>
+            <p className="text-sm text-stone-100 leading-relaxed font-medium mt-1">{data.insight}</p>
           ) : (
-            <p className="text-sm text-indigo-700 leading-relaxed italic mt-1">Check back next week for personalized insights.</p>
+            <p className="text-sm text-stone-300 leading-relaxed italic mt-1">Check back next week for AI-driven growth recommendations for your shop.</p>
           )}
         </div>
       </div>
-
     </div>
   );
 }

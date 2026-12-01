@@ -108,38 +108,6 @@ export function SignupForm({ onSubmit }: SignupFormProps) {
         </div>
       </div>
 
-      <div className="space-y-3">
-        <Label>I want to join as a...</Label>
-        <RadioGroup
-          value={selectedRole}
-          onValueChange={(val: any) => setValue("role", val)}
-          className="grid grid-cols-1 md:grid-cols-3 gap-3"
-        >
-          <RoleCard
-            value="buyer"
-            title="Buyer"
-            description="Shop unique gifts"
-            icon={<User className="h-5 w-5" />}
-            isSelected={selectedRole === "buyer"}
-          />
-          <RoleCard
-            value="seller"
-            title="Artisan"
-            description="Sell your creations"
-            icon={<Store className="h-5 w-5" />}
-            isSelected={selectedRole === "seller"}
-          />
-          <RoleCard
-            value="corporate"
-            title="Corporate"
-            description="Bulk orders & gifting"
-            icon={<Building2 className="h-5 w-5" />}
-            isSelected={selectedRole === "corporate"}
-          />
-        </RadioGroup>
-        {errors.role && <p className="text-xs text-destructive">{errors.role.message}</p>}
-      </div>
-
       {error && (
         <div className="flex items-center gap-2 rounded-lg bg-destructive/10 p-3 text-sm text-destructive animate-in fade-in duration-300">
           <AlertCircle className="h-4 w-4" />
@@ -161,33 +129,3 @@ export function SignupForm({ onSubmit }: SignupFormProps) {
   );
 }
 
-function RoleCard({
-  value,
-  title,
-  description,
-  icon,
-  isSelected,
-}: {
-  value: string;
-  title: string;
-  description: string;
-  icon: React.ReactNode;
-  isSelected: boolean;
-}) {
-  return (
-    <Label
-      htmlFor={value}
-      className={cn(
-        "relative flex flex-col items-center justify-center rounded-xl border-2 bg-background p-4 text-center cursor-pointer transition-all hover:bg-accent/50",
-        isSelected ? "border-primary bg-primary/[0.03] ring-1 ring-primary/20" : "border-muted"
-      )}
-    >
-      <RadioGroupItem value={value} id={value} className="sr-only" />
-      <div className={cn("mb-2 rounded-full p-2", isSelected ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground")}>
-        {icon}
-      </div>
-      <p className="font-bold">{title}</p>
-      <p className="text-[10px] text-muted-foreground mt-0.5 leading-tight">{description}</p>
-    </Label>
-  );
-}

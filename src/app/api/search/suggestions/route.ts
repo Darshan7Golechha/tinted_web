@@ -6,6 +6,8 @@ export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
     const query = searchParams.get("q") || "";
+    const isCorporateParam = searchParams.get("is_corporate");
+    const isCorporate = isCorporateParam === "true" ? true : isCorporateParam === "false" ? false : undefined;
 
     if (query.trim().length < 2) {
       return NextResponse.json({ products: [], stores: [] });
@@ -13,7 +15,7 @@ export async function GET(request: Request) {
 
     const supabase = await createServerSupabaseClient();
     const useCase = new GetSuggestions(supabase);
-    const result = await useCase.execute(query);
+    const result = await useCase.execute(query, isCorporate);
 
     const response = NextResponse.json(result);
     // Cache suggestions for 5 mins

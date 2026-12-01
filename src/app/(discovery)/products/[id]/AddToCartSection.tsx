@@ -16,6 +16,7 @@ interface Variant {
 
 interface Props {
   productId:                    string;
+  productTitle:                 string;
   productType:                  string;
   stockStatus:                  string;
   basePrice:                    number;
@@ -27,12 +28,17 @@ interface Props {
   personalisationInstructions:  string | null;
   isAuthenticated:              boolean;
   userEmail:                    string;
+  acceptsBulkOrders?:           boolean;
+  minBulkQuantity?:             number | null;
 }
 
+import BulkRequestModal from "@/presentation/components/bulk-orders/BulkRequestModal";
+
 export default function AddToCartSection({
-  productId, productType, stockStatus, basePrice, discountedPrice,
+  productId, productTitle, productType, stockStatus, basePrice, discountedPrice,
   moq, variants, giftWrapAvailable, giftWrapPrice,
   personalisationInstructions, isAuthenticated, userEmail,
+  acceptsBulkOrders = false, minBulkQuantity = 10,
 }: Props) {
   const router = useRouter();
   const [selectedVariant, setSelectedVariant] = useState<Variant | null>(
@@ -46,6 +52,7 @@ export default function AddToCartSection({
   const [personalisationText, setPersonalisationText] = useState("");
   const [isAdding, setIsAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [isBulkModalOpen, setIsBulkModalOpen] = useState(false);
 
   // Effective price including selected variant modifier
   const effectiveBase = discountedPrice ?? basePrice;
@@ -128,6 +135,42 @@ export default function AddToCartSection({
         </Link>
       </div>
     );
+  }
+
+  async function handleAddToCart() {
+    if (isAdding) return;
+    if (!isAuthenticated) {
+      window.location.href = `/login?redirect=/products/${productId}`;
+      return;
+    }
+    setIsAdding(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/cart", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          product_id: productId,
+          variant_id: selectedVariant?.id || null,
+          quantity: qty,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setError(json.error?.message || "Failed to add to cart.");
+        setIsAdding(false);
+      } else {
+        window.dispatchEvent(new CustomEvent("tinted:badge-update", { detail: { type: "cart" } }));
+        window.dispatchEvent(new CustomEvent("tinted:nav-start", { detail: { text: "Unwrapping your cart..." } }));
+        router.push("/cart");
+        router.refresh();
+        // Safety timeout in case navigation stalls
+        setTimeout(() => setIsAdding(false), 5000);
+      }
+    } catch {
+      setError("Failed to add product to cart. Please try again.");
+      setIsAdding(false);
+    }
   }
 
   // ── In stock: Add to Cart ─────────────────────────────────────────────────
@@ -243,37 +286,7 @@ export default function AddToCartSection({
       <button
         type="button"
         disabled={isAdding}
-        onClick={async () => {
-          if (!isAuthenticated) {
-            window.location.href = `/login?redirect=/products/${productId}`;
-            return;
-          }
-          setIsAdding(true);
-          setError(null);
-          try {
-            const res = await fetch("/api/cart", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                product_id: productId,
-                variant_id: selectedVariant?.id || null,
-                quantity: qty,
-              }),
-            });
-            const json = await res.json();
-            if (!res.ok) {
-              setError(json.error?.message || "Failed to add to cart.");
-            } else {
-              window.dispatchEvent(new CustomEvent("tinted:badge-update", { detail: { type: "cart" } }));
-              router.push("/cart");
-              router.refresh();
-            }
-          } catch {
-            setError("Failed to add product to cart. Please try again.");
-          } finally {
-            setIsAdding(false);
-          }
-        }}
+        onClick={handleAddToCart}
         className="w-full flex items-center justify-center gap-2 bg-indigo-600 text-white
                    py-3.5 rounded-xl font-semibold hover:bg-indigo-700 transition-colors
                    shadow-lg shadow-indigo-100 disabled:opacity-50 disabled:cursor-not-allowed"
@@ -285,6 +298,53 @@ export default function AddToCartSection({
         )}
         {isAuthenticated ? (isAdding ? "Adding..." : "Add to Cart") : "Sign in to buy"}
       </button>
+
+      {/* Secondary CTA: Buying in bulk? */}
+      {acceptsBulkOrders && (
+        <div className="bg-gradient-to-r from-purple-50 via-indigo-50 to-purple-50 border border-purple-200/80 rounded-2xl p-4 flex items-center justify-between gap-3 shadow-xs">
+          <div className="space-y-0.5">
+            <span className="text-xs font-bold text-purple-900 block">Buying in bulk?</span>
+            <p className="text-xs text-purple-700/90 font-medium">Get a custom quote for {minBulkQuantity}+ units</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setIsBulkModalOpen(true)}
+            className="bg-purple-600 hover:bg-purple-700 text-white rounded-xl px-4 py-2 text-xs font-bold shadow-sm shrink-0 transition-colors"
+          >
+            Request Bulk Quote
+          </button>
+        </div>
+      )}
+
+      <BulkRequestModal
+        isOpen={isBulkModalOpen}
+        onClose={() => setIsBulkModalOpen(false)}
+        productId={productId}
+        productTitle={productTitle}
+        minQuantity={minBulkQuantity || 10}
+        isAuthenticated={isAuthenticated}
+      />
+
+      {/* Sticky Bottom Action Bar on Mobile */}
+      <div className="fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-gray-150 p-4 pb-safe flex items-center justify-between gap-4 shadow-2xl lg:hidden">
+        <div className="flex flex-col">
+          <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Total Price</span>
+          <span className="text-base font-bold text-gray-950">₹{totalPrice.toFixed(2)}</span>
+        </div>
+        <button
+          type="button"
+          disabled={isAdding}
+          onClick={handleAddToCart}
+          className="flex-grow flex items-center justify-center gap-2 bg-primary text-white py-3 rounded-xl font-bold hover:bg-primary/95 text-sm transition-all shadow-md disabled:opacity-50"
+        >
+          {isAdding ? (
+            <Loader2 className="w-4 h-4 animate-spin" />
+          ) : (
+            <ShoppingCart className="w-4 h-4" />
+          )}
+          {isAuthenticated ? (isAdding ? "Adding..." : "Add to Cart") : "Sign in to buy"}
+        </button>
+      </div>
     </div>
   );
 }

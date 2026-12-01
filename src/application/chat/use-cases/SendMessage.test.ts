@@ -10,6 +10,7 @@ describe("SendMessage UseCase", () => {
   beforeEach(() => {
     mockChatRepo = {
       createChat: vi.fn(),
+      findExistingChat: vi.fn().mockResolvedValue(null),
       getChatById: vi.fn(),
       getInbox: vi.fn(),
       sendMessage: vi.fn(),

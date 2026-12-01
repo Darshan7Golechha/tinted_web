@@ -21,7 +21,20 @@ export interface Message {
   id: string;
   chatId: string;
   senderId: string;
-  messageType: "text" | "image" | "video" | "pdf";
+  messageType:
+    | "text"
+    | "image"
+    | "video"
+    | "pdf"
+    | "proposal"
+    | "bulk_request"
+    | "quote"
+    | "quote_revision"
+    | "system_event"
+    | "payment_request"
+    | "payment_completed"
+    | "order_created"
+    | "order_status_update";
   content: string;
   fileUrl: string | null;
   isReadByRecipient: boolean;
@@ -45,7 +58,7 @@ export interface ChatPreview {
 
 export interface ChatContext {
   id: string;
-  type: "custom_request" | "bulk_enquiry" | "order";
+  type: "custom_request" | "bulk_enquiry" | "bulk_request" | "order";
   title?: string;
   description?: string;
   category?: string;
@@ -57,6 +70,15 @@ export interface ChatContext {
   status?: string;
   deadline?: Date | null;
   createdAt?: Date;
+  // Bulk order details
+  productId?: string;
+  productTitle?: string;
+  productThumbnailUrl?: string | null;
+  customizationDetails?: string;
+  targetBudget?: number | null;
+  deliveryLocation?: string;
+  additionalRequirements?: string | null;
+  requiredDeliveryDate?: Date;
 }
 
 export const StartChatInputSchema = z.object({
@@ -66,8 +88,22 @@ export const StartChatInputSchema = z.object({
 });
 
 export const SendMessageInputSchema = z.object({
-  messageType: z.enum(["text", "image", "video", "pdf"]),
-  content: z.string().max(2000, "Message cannot exceed 2000 characters"),
+  messageType: z.enum([
+    "text",
+    "image",
+    "video",
+    "pdf",
+    "proposal",
+    "bulk_request",
+    "quote",
+    "quote_revision",
+    "system_event",
+    "payment_request",
+    "payment_completed",
+    "order_created",
+    "order_status_update",
+  ]),
+  content: z.string().max(4000, "Message cannot exceed 4000 characters"),
   fileUrl: z.string().url("Invalid file URL").nullable().optional(),
 });
 

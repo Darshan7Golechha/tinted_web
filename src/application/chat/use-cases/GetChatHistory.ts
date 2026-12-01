@@ -41,7 +41,7 @@ export class GetChatHistory {
       // or implement the resolver directly in our Supabase repository.
       // For now, let's look up the context using a method on the repository if it's resolved there.
       // We'll retrieve the context from the repository:
-      context = await (this.chatRepository as any).resolveChatContext(chat.contextId);
+      context = await this.chatRepository.resolveChatContext(chat.contextId);
     }
 
     return {

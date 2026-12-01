@@ -33,8 +33,8 @@ export async function GET(request: Request) {
       full_name: a.full_name,
       is_active: a.is_active,
       created_at: a.created_at,
-      is_superadmin: !!(a.admin_profiles as any)?.is_superadmin,
-      two_fa_enabled: !!(a.admin_profiles as any)?.two_fa_enabled,
+      is_superadmin: !!(Array.isArray(a.admin_profiles) ? a.admin_profiles[0] : a.admin_profiles)?.is_superadmin,
+      two_fa_enabled: !!(Array.isArray(a.admin_profiles) ? a.admin_profiles[0] : a.admin_profiles)?.two_fa_enabled,
     }));
 
     return NextResponse.json({ data: result }, { status: 200 });

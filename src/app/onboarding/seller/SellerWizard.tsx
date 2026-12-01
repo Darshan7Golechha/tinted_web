@@ -2,7 +2,7 @@
 
 import { useState, useTransition, useRef, useCallback } from "react";
 import { saveSellerStep1, saveSellerStep2, saveSellerStep3, skipKYC } from "./actions";
-import { Check, Loader2, Store, Tag, ShieldCheck, ChevronRight, Camera, Upload } from "lucide-react";
+import { Check, Loader2, Store, Tag, ShieldCheck, ChevronRight, Camera, Upload, CheckCircle2, X } from "lucide-react";
 import Image from "next/image";
 
 // ─── Fixed tag list (from PRD) ───────────────────────────────────────────────
@@ -167,6 +167,49 @@ export default function SellerWizard({ currentStep: initialStep, initialData }: 
     setSelectedTags((prev) =>
       prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]
     );
+  }
+
+  // Step 3 document state
+  const [documents, setDocuments] = useState<{
+    document_type: "id_proof" | "address_proof" | "gst_certificate" | "company_reg";
+    file_url: string;
+    file_name: string;
+  }[]>([]);
+  const [uploadingDoc, setUploadingDoc] = useState<string | null>(null);
+  const docInputRef = useRef<HTMLInputElement>(null);
+  const [selectedDocType, setSelectedDocType] = useState<"id_proof" | "address_proof" | "gst_certificate">("id_proof");
+
+  async function handleDocUpload(file: File) {
+    setError(null);
+    setUploadingDoc(selectedDocType);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      fd.append("documentType", selectedDocType);
+
+      const res = await fetch("/api/upload/kyc-document", {
+        method: "POST",
+        body: fd,
+      });
+
+      const json = await res.json();
+      if (!res.ok) {
+        throw new Error(json.error || "Failed to upload document.");
+      }
+
+      setDocuments((prev) => [
+        ...prev.filter((d) => d.document_type !== selectedDocType),
+        {
+          document_type: selectedDocType,
+          file_url: json.url,
+          file_name: json.fileName,
+        },
+      ]);
+    } catch (err: any) {
+      setError(err.message || "Failed to upload document.");
+    } finally {
+      setUploadingDoc(null);
+    }
   }
 
   // ── Step 1 ───────────────────────────────────────────────────────────────
@@ -450,6 +493,7 @@ export default function SellerWizard({ currentStep: initialStep, initialData }: 
                 bank_ifsc:         fd.get("bank_ifsc") as string,
                 bank_account_name: fd.get("bank_account_name") as string,
                 gst_number:        fd.get("gst_number") as string,
+                documents:         documents,
               });
               if (res?.error) setError(res.error);
             });
@@ -526,6 +570,80 @@ export default function SellerWizard({ currentStep: initialStep, initialData }: 
               className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm
                          uppercase font-mono focus:ring-2 focus:ring-indigo-500
                          focus:outline-none"
+            />
+          </div>
+
+          {/* Verification Documents Upload Section */}
+          <div className="pt-2 border-t space-y-3">
+            <label className="block text-sm font-semibold text-gray-700">
+              Verification Documents <span className="font-normal text-gray-400">(ID proof, Address proof, GST cert)</span>
+            </label>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {[
+                { type: "id_proof" as const, label: "ID Proof (PAN / Aadhaar)" },
+                { type: "address_proof" as const, label: "Address / Business Proof" },
+                { type: "gst_certificate" as const, label: "GST Certificate (Optional)" },
+              ].map((docItem) => {
+                const uploaded = documents.find((d) => d.document_type === docItem.type);
+                const isUploading = uploadingDoc === docItem.type;
+
+                return (
+                  <div
+                    key={docItem.type}
+                    className="p-3 border rounded-xl bg-gray-50 flex flex-col justify-between space-y-2 text-xs"
+                  >
+                    <span className="font-semibold text-gray-700">{docItem.label}</span>
+
+                    {uploaded ? (
+                      <div className="flex items-center justify-between bg-white border border-green-200 p-2 rounded-lg text-green-700">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-green-600 shrink-0" />
+                          <span className="truncate text-[11px] font-medium">{uploaded.file_name}</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setDocuments((prev) => prev.filter((d) => d.document_type !== docItem.type))}
+                          className="text-gray-400 hover:text-red-500 ml-1"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={isUploading}
+                        onClick={() => {
+                          setSelectedDocType(docItem.type);
+                          docInputRef.current?.click();
+                        }}
+                        className="flex items-center justify-center gap-1.5 py-2 border border-indigo-200 bg-white text-indigo-600 rounded-lg hover:bg-indigo-50 font-semibold transition-colors disabled:opacity-50"
+                      >
+                        {isUploading ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <>
+                            <Upload className="w-3.5 h-3.5" />
+                            <span>Upload File</span>
+                          </>
+                        )}
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            <input
+              ref={docInputRef}
+              type="file"
+              accept="application/pdf,image/jpeg,image/png,image/webp"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) handleDocUpload(file);
+                e.target.value = "";
+              }}
             />
           </div>
 
